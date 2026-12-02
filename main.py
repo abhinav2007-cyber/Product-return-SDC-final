@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from analysis import LINE_FEATURES
+import db
 from ml_utils import FEATURES, add_derived
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -136,6 +137,7 @@ def load_app_state(target_app: FastAPI):
     target_app.state.line_bundle = line_bundle
     if not hasattr(target_app.state, "upload_reports"):
         target_app.state.upload_reports = {}
+    db.init_engine()
 
 
 @asynccontextmanager
@@ -310,6 +312,16 @@ async def health():
     return {"status": "ok"}
 
 
+@app.get("/api/db/status", summary="Database status and table counts")
+async def db_status():
+    return db.get_db_status()
+
+
+@app.get("/api/predictions/recent", summary="Recent live prediction logs")
+async def recent_predictions(limit: int = Query(5, ge=1, le=20)):
+    return {"predictions": db.get_recent_predictions(limit=limit)}
+
+
 # ----------------------------------------------------------------
 # Prediction Endpoints
 # ----------------------------------------------------------------
@@ -325,6 +337,8 @@ async def predict(payload: InvoiceFeatures, request: Request):
     is_cancelled = int(prob >= threshold)
     risk_level = "High" if prob >= threshold else "Medium" if prob >= (threshold / 2.0) else "Low"
     label = "Likely a cancellation" if is_cancelled else "Probably not a cancellation"
+
+    db.log_prediction("invoice_cancel", row_dict, round(prob, 4), risk_level, bool(is_cancelled == 1))
 
     return PredictionOut(
         prediction=is_cancelled,
@@ -403,6 +417,9 @@ async def predict_return_risk(payload: LineReturnRiskIn, request: Request):
     feat_df = pd.DataFrame([[feat_values[col] for col in LINE_FEATURES]], columns=LINE_FEATURES)
     prob = float(pipeline.predict_proba(feat_df)[0, 1])
     flagged = prob >= threshold
+    line_risk = "High" if flagged else ("Medium" if prob >= threshold * 0.6 else "Low")
+
+    db.log_prediction("line_return_60d", payload.model_dump(), round(prob, 4), line_risk, flagged)
 
     return LineReturnRiskOut(
         probability_returned_within_60_days=round(prob, 4),
@@ -1142,6 +1159,8 @@ async def analyze_uploaded_file(request: Request, file: UploadFile = File(...)):
         joblib.dump(report_bundle, rep_dir / "bundle.joblib")
     except Exception as save_err:
         logger.warning("Could not persist upload report %s: %s", report_id, save_err)
+
+    db.persist_upload_dataset_to_db(report_id, filename, summary, report_bundle["dataset"])
 
     return {
         "report_id": report_id,

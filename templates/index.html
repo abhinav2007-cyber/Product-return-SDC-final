@@ -6,70 +6,138 @@
     <title>Returns &amp; Cancellations - Retail Pattern Analysis</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css?v=20261127b">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=20261202c">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
-<header class="top">
-    <div class="top-inner">
-        <div class="brand">
-            <div class="brand-badges">
-                <span class="pill pill-accent">SDC-I ML Project</span>
-                <span class="pill">FastAPI · Random Forest · K-Means · Isolation Forest</span>
+<div class="app-shell">
+    <aside class="sidebar" id="appSidebar" aria-label="Primary navigation">
+        <div class="sidebar-brand">
+            <div class="brand-logo" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
             </div>
-            <h1>Product Return &amp; Cancellation Analysis</h1>
-            <p>Interactive retail transaction monitoring, predictive risk screening &amp; custom dataset analyzer</p>
+            <div>
+                <span class="pill pill-accent">SDC-I ML</span>
+                <h1>ReturnGuard</h1>
+            </div>
         </div>
-        <div class="top-meta">
+
+        <nav class="nav-tabs" aria-label="Stakeholder views">
+            <a href="#overview" class="nav-tab active">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                <span>Overview</span>
+            </a>
+            <a href="#merchandising" class="nav-tab">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                <span>Products</span>
+            </a>
+            <a href="#customers" class="nav-tab">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span>Customers</span>
+            </a>
+            <a href="#finance" class="nav-tab">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                <span>Finance &amp; Risk</span>
+            </a>
+            <a href="#method" class="nav-tab">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/><path d="M16 15.5v.01"/><path d="M12 12v.01"/><path d="M11 17v.01"/><path d="M7 14v.01"/></svg>
+                <span>Method &amp; Predictor</span>
+            </a>
+            <a href="#upload" class="nav-tab nav-tab-cta">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                <span>Analyze Your Data</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="sidebar-stack-label">ML Pipeline Stack</div>
+            <p class="sidebar-stack-text">Random Forest · Logistic · K-Means · Isolation Forest</p>
+        </div>
+    </aside>
+
+    <div class="main-col">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button type="button" id="sidebarToggle" class="icon-btn mobile-only" aria-label="Toggle navigation">☰</button>
+                <div>
+                    <h2 id="viewTitle" class="topbar-title">Product Return &amp; Cancellation Analysis</h2>
+                    <p class="period" id="period">Loading dataset...</p>
+                </div>
+            </div>
             <div class="top-controls">
                 <select id="datasetSelector" class="dataset-select" aria-label="Active dataset">
                     <option value="default">UCI Online Retail (Default)</option>
                 </select>
                 <button type="button" id="themeToggle" class="theme-btn" title="Toggle light or dark theme">Dark Mode</button>
-                <span class="status-pill"><i class="dot"></i> API Live</span>
+                <span class="status-pill" id="dbStatusPill"><i class="dot"></i> API Live</span>
             </div>
-            <p class="period" id="period"></p>
-        </div>
-    </div>
-    <nav class="nav-tabs" aria-label="Stakeholder views">
-        <a href="#overview" class="nav-tab active">Overview</a>
-        <a href="#merchandising" class="nav-tab">Products</a>
-        <a href="#customers" class="nav-tab">Customers</a>
-        <a href="#finance" class="nav-tab">Finance &amp; Risk</a>
-        <a href="#method" class="nav-tab">Method &amp; Predictor</a>
-        <a href="#upload" class="nav-tab nav-tab-cta">Analyze Your Data</a>
-    </nav>
-</header>
+        </header>
 
-<div id="error" class="error" role="alert" hidden></div>
+        <div id="error" class="error" role="alert" hidden></div>
 
-<main>
-    <!-- View 1: Leadership and Operations (#overview) -->
-    <div id="view-overview" class="view-panel">
-        <section class="kpis" aria-label="Key figures">
-            <div><span>Invoices</span><strong id="k-total">–</strong></div>
-            <div><span>Cancelled invoices</span><strong id="k-cancel">–</strong><small id="k-rate"></small></div>
-            <div><span>Negative-quantity lines</span><strong id="k-negative">–</strong></div>
-            <div><span>Flagged lines</span><strong id="k-flagged">–</strong></div>
-            <div><span>Value returned</span><strong id="k-value">–</strong></div>
-        </section>
+        <main>
+            <!-- View 1: Leadership and Operations (#overview) -->
+            <div id="view-overview" class="view-panel">
+                <section class="kpis" aria-label="Key figures">
+                    <div class="kpi-card kpi-teal">
+                        <div class="kpi-head">
+                            <span>Invoices</span>
+                            <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+                        </div>
+                        <strong id="k-total">–</strong>
+                    </div>
+                    <div class="kpi-card kpi-red">
+                        <div class="kpi-head">
+                            <span>Cancelled invoices</span>
+                            <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></span>
+                        </div>
+                        <strong id="k-cancel">–</strong>
+                        <small id="k-rate"></small>
+                    </div>
+                    <div class="kpi-card kpi-amber">
+                        <div class="kpi-head">
+                            <span>Negative-quantity lines</span>
+                            <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 15-5-5-4 4-3-3"/></svg></span>
+                        </div>
+                        <strong id="k-negative">–</strong>
+                    </div>
+                    <div class="kpi-card kpi-indigo">
+                        <div class="kpi-head">
+                            <span>Flagged lines</span>
+                            <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg></span>
+                        </div>
+                        <strong id="k-flagged">–</strong>
+                    </div>
+                    <div class="kpi-card kpi-emerald">
+                        <div class="kpi-head">
+                            <span>Value returned</span>
+                            <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+                        </div>
+                        <strong id="k-value">–</strong>
+                    </div>
+                </section>
 
-        <section class="insights-strip" id="insightsStrip" aria-label="Automated insights" hidden></section>
+                <section class="insights-strip" id="insightsStrip" aria-label="Automated insights" hidden></section>
 
-        <section class="grid" style="margin-top: 20px;">
-            <article class="panel">
-                <h2>Returns by month</h2>
-                <p class="note" id="n-monthly"></p>
-                <div class="plot"><canvas id="monthlyChart"></canvas></div>
-            </article>
-            <article class="panel">
-                <h2>Returns by country</h2>
-                <label class="check"><input type="checkbox" id="noUK"> Hide United Kingdom to compare the rest</label>
-                <div class="plot"><canvas id="countryChart"></canvas></div>
-            </article>
-        </section>
-    </div>
+                <section class="grid overview-grid" style="margin-top: 20px;">
+                    <article class="panel">
+                        <h2>Returns by month</h2>
+                        <p class="note" id="n-monthly"></p>
+                        <div class="plot"><canvas id="monthlyChart"></canvas></div>
+                    </article>
+                    <article class="panel">
+                        <h2>Returns by country</h2>
+                        <label class="check"><input type="checkbox" id="noUK"> Hide United Kingdom to compare the rest</label>
+                        <div class="plot"><canvas id="countryChart"></canvas></div>
+                    </article>
+                    <article class="panel">
+                        <h2>Order &amp; Return Breakdown</h2>
+                        <p class="note" id="n-breakdown">Completed vs. cancelled invoices across the active dataset.</p>
+                        <div class="plot"><canvas id="breakdownChart"></canvas></div>
+                    </article>
+                </section>
+            </div>
 
     <!-- View 2: Buying and Merchandising (#merchandising) -->
     <div id="view-merchandising" class="view-panel" hidden>
@@ -184,6 +252,7 @@
                     <option value="11">November</option><option value="12">December</option>
                 </select>
             </div>
+            <div id="activeFilters" class="filter-chips" hidden></div>
             <div class="table-wrap">
                 <table>
                     <thead>
@@ -239,6 +308,12 @@
                 </div>
                 <div id="invoicePredWrap">
                     <p class="note">Baseline model: does an invoice with these details look like a cancellation? It describes the invoice; it does not predict the future.</p>
+                    <div class="preset-bar" id="presetBar">
+                        <span class="preset-label">Quick scenarios:</span>
+                        <button type="button" class="preset-btn" data-preset="normal">Normal Order</button>
+                        <button type="button" class="preset-btn" data-preset="bulk">Bulk / Wholesale Risk</button>
+                        <button type="button" class="preset-btn" data-preset="intl">High-Value International</button>
+                    </div>
                     <form id="predictForm" novalidate>
                         <label>Line items<input name="line_count" type="number" min="1" value="8"></label>
                         <label>Unique products<input name="unique_products" type="number" min="1" value="8"></label>
@@ -304,6 +379,29 @@
                 </div>
             </div>
         </section>
+
+        <section class="panel" style="margin-top: 20px;" id="recentPredictionsWrap">
+            <div class="table-head">
+                <h2>Recent Live Predictions (MySQL Audit Log)</h2>
+                <span class="note" style="margin:0;">Latest scored requests</span>
+            </div>
+            <div class="table-wrap" style="margin-top:10px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Model</th>
+                            <th class="num">Probability</th>
+                            <th>Risk</th>
+                            <th>Flagged</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recentPredictionsBody">
+                        <tr class="empty-row"><td colspan="5">Submit a prediction above to see live logged results.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </div>
 
     <!-- View 6: Seller / Business Dataset Analyzer (#upload) -->
@@ -325,6 +423,7 @@
 
             <div class="upload-actions">
                 <button type="button" id="analyzeBtn" class="primary-btn" disabled>Analyze with ML Model</button>
+                <button type="button" id="sampleCsvBtn" class="button">Try Sample CSV</button>
                 <span id="uploadStatus" class="note" style="margin:0;"></span>
             </div>
         </section>
@@ -447,6 +546,10 @@
     <span>Product Return &amp; Cancellation Pattern Analysis-III · UCI Online Retail Dataset</span>
     <a href="/docs" target="_blank" rel="noopener">OpenAPI / Swagger Docs ↗</a>
 </footer>
-<script src="/static/script.js?v=20261127b"></script>
+    </div><!-- .main-col -->
+</div><!-- .app-shell -->
+<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+<script src="/static/script.js?v=20261202c"></script>
 </body>
 </html>

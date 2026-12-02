@@ -24,6 +24,42 @@ function showError(message) {
     box.hidden = false;
 }
 
+function showToast(message, variant = "info") {
+    const wrap = $("toastContainer");
+    if (!wrap) return;
+    const t = document.createElement("div");
+    t.className = `toast ${variant === "ok" ? "toast-ok" : variant === "warn" ? "toast-warn" : ""}`;
+    t.textContent = message;
+    wrap.appendChild(t);
+    setTimeout(() => {
+        t.style.opacity = "0";
+        t.style.transform = "translateY(8px)";
+        t.style.transition = "all 0.2s ease";
+        setTimeout(() => t.remove(), 220);
+    }, 3200);
+}
+
+function animateValue(el, target, formatter = (v) => nf.format(Math.round(v)), duration = 520) {
+    if (!el) return;
+    const end = Number(target) || 0;
+    const start = Number(el.dataset.val || 0);
+    el.dataset.val = String(end);
+    if (start === end) {
+        el.textContent = formatter(end);
+        return;
+    }
+    const t0 = performance.now();
+    function tick(now) {
+        const p = Math.min(1, (now - t0) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        const cur = start + (end - start) * eased;
+        el.textContent = formatter(cur);
+        if (p < 1) requestAnimationFrame(tick);
+        else el.textContent = formatter(end);
+    }
+    requestAnimationFrame(tick);
+}
+
 const trunc = (s, n = 30) => (String(s).length > n ? String(s).slice(0, n - 1) + "…" : String(s));
 const monthLabel = (ym) => {
     const [y, m] = ym.split("-");
@@ -32,6 +68,14 @@ const monthLabel = (ym) => {
 
 /* ---------- View Router (#overview, #merchandising, #customers, #finance, #method, #upload) ---------- */
 const VIEWS = ["overview", "merchandising", "customers", "finance", "method", "upload"];
+const VIEW_TITLES = {
+    overview: "Overview & Operations",
+    merchandising: "Products & Merchandising",
+    customers: "Customer Segments & Drill-Down",
+    finance: "Finance, Anomalies & Risk Log",
+    method: "Methodology & Live ML Predictor",
+    upload: "Analyze Your Custom Dataset",
+};
 function updateView() {
     const hash = (window.location.hash || "#overview").replace("#", "").toLowerCase();
     const active = VIEWS.includes(hash) ? hash : "overview";
@@ -41,6 +85,8 @@ function updateView() {
         const tab = document.querySelector(`.nav-tab[href="#${v}"]`);
         if (tab) tab.classList.toggle("active", v === active);
     });
+    if ($("viewTitle")) $("viewTitle").textContent = VIEW_TITLES[active] || "Product Return & Cancellation Analysis";
+    $("appSidebar")?.classList.remove("open");
     // Trigger Chart.js recalculation when visible
     setTimeout(() => {
         Object.values(charts).forEach((c) => {
@@ -65,12 +111,28 @@ function draw(id, config) {
     charts[id] = new Chart($(id), config);
 }
 
-const gridScale = (extra = {}) => ({ grid: { color: css("--chart-grid") }, beginAtZero: true, ...extra });
+const gridScale = (extra = {}) => ({
+    grid: { color: css("--chart-grid"), borderDash: [4, 4] },
+    border: { display: false },
+    beginAtZero: true,
+    ...extra,
+});
 
 function barChart(id, labels, values, label, { horizontal = false, fullLabels = labels, onClick = null } = {}) {
+    const canvas = $(id);
+    let bg = css("--accent");
+    if (canvas && canvas.getContext) {
+        const ctx = canvas.getContext("2d");
+        const grad = horizontal
+            ? ctx.createLinearGradient(0, 0, 420, 0)
+            : ctx.createLinearGradient(0, 0, 0, 280);
+        grad.addColorStop(0, css("--accent-hover") || css("--accent"));
+        grad.addColorStop(1, css("--accent") + "88");
+        bg = grad;
+    }
     draw(id, {
         type: "bar",
-        data: { labels, datasets: [{ label, data: values, backgroundColor: css("--accent"), borderRadius: 3 }] },
+        data: { labels, datasets: [{ label, data: values, backgroundColor: bg, borderRadius: 6, borderSkipped: false }] },
         options: {
             indexAxis: horizontal ? "y" : "x",
             onClick: (e, elements) => {
@@ -78,8 +140,8 @@ function barChart(id, labels, values, label, { horizontal = false, fullLabels = 
                     onClick(labels[elements[0].index]);
                 }
             },
-            scales: horizontal ? { x: gridScale(), y: { grid: { display: false } } }
-                               : { y: gridScale(), x: { grid: { display: false } } },
+            scales: horizontal ? { x: gridScale(), y: { grid: { display: false }, border: { display: false } } }
+                               : { y: gridScale(), x: { grid: { display: false }, border: { display: false } } },
             plugins: { tooltip: { callbacks: { title: (items) => fullLabels[items[0].dataIndex] } } },
         },
     });
@@ -88,23 +150,49 @@ function barChart(id, labels, values, label, { horizontal = false, fullLabels = 
 let countryRows = [];
 function drawCountries() {
     const rows = $("noUK").checked ? countryRows.filter((r) => r.Country !== "United Kingdom") : countryRows;
-    barChart("countryChart", rows.map((r) => r.Country), rows.map((r) => r.negative_records), "Negative-quantity lines");
+    barChart("countryChart", rows.map((r) => r.Country), rows.map((r) => r.negative_records), "Negative-quantity lines", {
+        onClick: (country) => navigateToFilteredRecords({ country }),
+    });
+}
+
+function navigateToFilteredRecords({ country = null, month = null } = {}) {
+    if (country !== null && $("countryFilter")) $("countryFilter").value = country;
+    if (month !== null && $("monthFilter")) $("monthFilter").value = String(month);
+    window.location.hash = "#finance";
+    resetAndLoad();
+    const label = country ? `Country: ${country}` : month ? `Month: ${MONTHS[month - 1]}` : "Filtered";
+    showToast(`Filtered Finance & Risk by ${label}`, "ok");
 }
 
 function renderCharts(d) {
     if (d.monthly && d.monthly.length > 0) {
         const peak = d.monthly.reduce((a, b) => (b.negative_records > a.negative_records ? b : a));
-        $("n-monthly").textContent = `Peak: ${monthLabel(peak.Month)} with ${nf.format(peak.negative_records)} negative-quantity lines.`;
+        $("n-monthly").textContent = `Peak: ${monthLabel(peak.Month)} with ${nf.format(peak.negative_records)} negative-quantity lines. Click any point to inspect that month.`;
+        const ctx = $("monthlyChart").getContext("2d");
+        const grad = ctx.createLinearGradient(0, 0, 0, 280);
+        grad.addColorStop(0, css("--accent") + "44");
+        grad.addColorStop(1, css("--accent") + "00");
         draw("monthlyChart", {
             type: "line",
             data: {
                 labels: d.monthly.map((r) => monthLabel(r.Month)),
                 datasets: [{
                     label: "Negative-quantity lines", data: d.monthly.map((r) => r.negative_records),
-                    borderColor: css("--accent"), backgroundColor: css("--accent") + "22", fill: true, tension: 0.3, pointRadius: 3,
+                    borderColor: css("--accent"), backgroundColor: grad, fill: true, tension: 0.32, pointRadius: 4, pointHoverRadius: 6,
                 }],
             },
-            options: { scales: { y: gridScale(), x: { grid: { display: false } } } },
+            options: {
+                scales: { y: gridScale(), x: { grid: { display: false } } },
+                onClick: (e, elements) => {
+                    if (elements.length > 0) {
+                        const row = d.monthly[elements[0].index];
+                        if (row && row.Month) {
+                            const m = Number(row.Month.split("-")[1]);
+                            if (m >= 1 && m <= 12) navigateToFilteredRecords({ month: m });
+                        }
+                    }
+                },
+            },
         });
     }
 
@@ -173,17 +261,43 @@ function setupCustomerDrawer() {
     const close = () => { if (drawer) drawer.hidden = true; if (backdrop) backdrop.hidden = true; };
     if (closeBtn) closeBtn.addEventListener("click", close);
     if (backdrop) backdrop.addEventListener("click", close);
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && drawer && !drawer.hidden) close();
+    });
 }
 
 /* ---------- KPIs and model ---------- */
 function renderSummary(s) {
-    $("k-total").textContent = nf.format(s.total_invoices);
-    $("k-cancel").textContent = nf.format(s.cancellations);
+    animateValue($("k-total"), s.total_invoices);
+    animateValue($("k-cancel"), s.cancellations);
     $("k-rate").textContent = `${(s.cancellation_rate * 100).toFixed(1)}% of invoices`;
-    $("k-negative").textContent = nf.format(s.negative_records);
-    $("k-flagged").textContent = nf.format(s.flagged_records);
-    $("k-value").textContent = money.format(s.return_value);
+    animateValue($("k-negative"), s.negative_records);
+    animateValue($("k-flagged"), s.flagged_records);
+    animateValue($("k-value"), s.return_value, (v) => money.format(Math.round(v)));
     $("period").textContent = `Data: ${s.period.start} to ${s.period.end}`;
+
+    if ($("breakdownChart")) {
+        const completed = Math.max(0, (s.total_invoices || 0) - (s.cancellations || 0));
+        const cancelled = s.cancellations || 0;
+        draw("breakdownChart", {
+            type: "doughnut",
+            data: {
+                labels: ["Completed Invoices", "Cancelled Invoices"],
+                datasets: [{
+                    data: [completed, cancelled],
+                    backgroundColor: [css("--accent"), css("--warn")],
+                    borderWidth: 0,
+                    hoverOffset: 6,
+                }],
+            },
+            options: {
+                cutout: "66%",
+                plugins: {
+                    legend: { display: true, position: "bottom" },
+                },
+            },
+        });
+    }
 }
 
 function renderModel(m) {
@@ -348,9 +462,29 @@ async function loadProducts(q = "") {
 }
 
 /* ---------- Predictor ---------- */
+function buildGauge(probability, risk) {
+    const wrap = document.createElement("div");
+    wrap.className = "risk-gauge-wrap";
+    const r = 58;
+    const circ = Math.PI * r; // semicircle arc length
+    const offset = circ * (1 - Math.max(0, Math.min(1, probability)));
+    wrap.innerHTML = `
+        <svg class="risk-gauge" viewBox="0 0 140 82" aria-hidden="true">
+            <path class="risk-gauge-bg" d="M 12 72 A 58 58 0 0 1 128 72"></path>
+            <path class="risk-gauge-arc risk-${risk}" d="M 12 72 A 58 58 0 0 1 128 72"
+                  stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${circ.toFixed(1)}"></path>
+        </svg>`;
+    requestAnimationFrame(() => {
+        const arc = wrap.querySelector(".risk-gauge-arc");
+        if (arc) arc.style.strokeDashoffset = offset.toFixed(1);
+    });
+    return wrap;
+}
+
 function renderResult(r) {
     const box = $("result");
     box.replaceChildren();
+    const gauge = buildGauge(r.probability, r.risk);
     const pct = document.createElement("div");
     pct.className = `pct risk-${r.risk}`;
     pct.textContent = (r.probability * 100).toFixed(1) + "%";
@@ -368,7 +502,8 @@ function renderResult(r) {
     const hint = document.createElement("p");
     hint.className = "note";
     hint.textContent = `The black marker is the decision threshold (${(r.threshold * 100).toFixed(0)}%).`;
-    box.append(pct, verdict, bar, hint);
+    box.append(gauge, pct, verdict, bar, hint);
+    loadRecentPredictions();
 }
 
 function setupPredictor(countries) {
@@ -426,6 +561,7 @@ function queryString(extra = {}) {
 }
 
 async function loadRecords() {
+    renderActiveFilters();
     try {
         const data = await getJSON(withDataset(`/api/records?${queryString({ page: state.page, sort: state.sort, dir: state.dir })}`));
         state.page = data.page;
@@ -451,15 +587,22 @@ async function loadRecords() {
                 }
                 if (i === 3 || i === 4) td.className = "num" + (i === 3 && r.Quantity < 0 ? " neg" : "");
             });
-            // Feature 2: Cancellation risk badge
+            // Feature 2: Cancellation risk badge + inline mini probability bar
             const tdRisk = tr.insertCell();
             const risk = r.cancel_risk || "–";
             tdRisk.className = "num";
             if (risk !== "–") {
+                const wrap = document.createElement("span");
+                wrap.className = "risk-cell";
+                const probPct = r.cancel_prob !== undefined ? Math.round(r.cancel_prob * 100) : 0;
+                const mini = document.createElement("span");
+                mini.className = `risk-mini-bar risk-${risk}`;
+                mini.innerHTML = `<i style="width:${Math.max(4, probPct)}%"></i>`;
                 const badge = document.createElement("span");
                 badge.className = `risk-badge risk-badge-${risk}`;
-                badge.textContent = `${risk} (${r.cancel_prob !== undefined ? (r.cancel_prob * 100).toFixed(0) + "%" : "–"})`;
-                tdRisk.appendChild(badge);
+                badge.textContent = `${risk} (${r.cancel_prob !== undefined ? probPct + "%" : "–"})`;
+                wrap.append(mini, badge);
+                tdRisk.appendChild(wrap);
             } else {
                 tdRisk.textContent = "–";
             }
@@ -474,6 +617,45 @@ async function loadRecords() {
 }
 
 function resetAndLoad() { state.page = 1; loadRecords(); }
+
+function renderActiveFilters() {
+    const bar = $("activeFilters");
+    if (!bar) return;
+    bar.replaceChildren();
+    const chips = [];
+    const q = $("search")?.value?.trim();
+    const country = $("countryFilter")?.value;
+    const reason = $("reasonFilter")?.value;
+    const month = $("monthFilter")?.value;
+
+    if (q) chips.push({ label: `Search: "${q}"`, clear: () => { $("search").value = ""; } });
+    if (country) chips.push({ label: `Country: ${country}`, clear: () => { $("countryFilter").value = ""; } });
+    if (reason) chips.push({ label: `Reason: ${reason}`, clear: () => { $("reasonFilter").value = ""; } });
+    if (month && month !== "0") chips.push({ label: `Month: ${MONTHS[Number(month) - 1]}`, clear: () => { $("monthFilter").value = "0"; } });
+
+    if (!chips.length) {
+        bar.hidden = true;
+        return;
+    }
+    chips.forEach((c) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "filter-chip";
+        btn.textContent = `${c.label} ×`;
+        btn.addEventListener("click", () => { c.clear(); resetAndLoad(); });
+        bar.appendChild(btn);
+    });
+    const clearAll = document.createElement("button");
+    clearAll.type = "button";
+    clearAll.className = "filter-clear-btn";
+    clearAll.textContent = "Clear all";
+    clearAll.addEventListener("click", () => {
+        chips.forEach((c) => c.clear());
+        resetAndLoad();
+    });
+    bar.appendChild(clearAll);
+    bar.hidden = false;
+}
 
 function setupTable(countries) {
     countries.forEach((c) => $("countryFilter").append(new Option(c, c)));
@@ -561,6 +743,7 @@ function setupDatasetSwitcher() {
 
     sel.addEventListener("change", async () => {
         activeDatasetId = sel.value;
+        document.body.classList.add("is-loading");
         try {
             const [summary, chartData, segs, anoms, insights] = await Promise.all([
                 getJSON(withDataset("/api/summary")),
@@ -574,8 +757,11 @@ function setupDatasetSwitcher() {
             renderCharts(chartData);
             renderSegments(segs);
             renderAnomalies(anoms);
+            showToast(`Loaded dataset: ${sel.options[sel.selectedIndex]?.text || activeDatasetId}`, "ok");
         } catch (err) {
             showError("Dataset switch failed: " + err.message);
+        } finally {
+            document.body.classList.remove("is-loading");
         }
         loadRecords();
         loadProducts();
@@ -661,6 +847,7 @@ function setupDualPredictor(countries) {
                 const resBox = $("result");
                 if (resBox) {
                     resBox.replaceChildren();
+                    const gauge = buildGauge(p, riskLabel);
                     const pct = document.createElement("div");
                     pct.className = `pct risk-${riskLabel}`;
                     pct.textContent = `${(p * 100).toFixed(1)}%`;
@@ -678,7 +865,8 @@ function setupDualPredictor(countries) {
                     const hint = document.createElement("p");
                     hint.className = "note";
                     hint.textContent = `Threshold: ${(thresh * 100).toFixed(1)}% · Product history: ${r.known_product ? "known" : "new"} · Customer history: ${r.known_customer ? "known" : "new"}.`;
-                    resBox.append(pct, verdict, bar, hint);
+                    resBox.append(gauge, pct, verdict, bar, hint);
+                    loadRecentPredictions();
                 }
             } catch (err) {
                 const resBox = $("result");
@@ -690,12 +878,76 @@ function setupDualPredictor(countries) {
     }
 }
 
+/* ---------- Live MySQL Status, ML Presets & Recent Predictions ---------- */
+async function loadDbStatus() {
+    const pill = $("dbStatusPill");
+    if (!pill) return;
+    try {
+        const s = await getJSON("/api/db/status");
+        if (s.connected) {
+            const inv = s.tables?.invoices ? ` · ${nf.format(s.tables.invoices)} invoices` : "";
+            pill.innerHTML = `<i class="dot"></i> ${(s.dialect || "DB").toUpperCase()} Live${inv}`;
+        }
+    } catch {
+        // keep default API Live label
+    }
+}
+
+async function loadRecentPredictions() {
+    const tbody = $("recentPredictionsBody");
+    if (!tbody) return;
+    try {
+        const data = await getJSON("/api/predictions/recent?limit=5");
+        const rows = data.predictions || [];
+        if (!rows.length) return;
+        tbody.replaceChildren();
+        rows.forEach((r) => {
+            const tr = tbody.insertRow();
+            tr.insertCell().textContent = r.created_at || "–";
+            tr.insertCell().textContent = r.model_type === "line_return_60d" ? "60-Day Line Return" : "Invoice Risk";
+            const tdProb = tr.insertCell();
+            tdProb.textContent = `${(Number(r.probability) * 100).toFixed(1)}%`;
+            tdProb.className = "num";
+            const tdRisk = tr.insertCell();
+            tdRisk.innerHTML = `<span class="risk-badge risk-badge-${r.risk_level}">${r.risk_level}</span>`;
+            tr.insertCell().textContent = r.flagged ? "Yes" : "No";
+        });
+    } catch {
+        // non-fatal
+    }
+}
+
+function setupPresets() {
+    const bar = $("presetBar");
+    const form = $("predictForm");
+    if (!bar || !form) return;
+    const presets = {
+        normal: { line_count: 8, unique_products: 8, total_abs_quantity: 48, average_unit_price: 2.95, month: 6, weekday: 2, hour: 12, country: "United Kingdom" },
+        bulk: { line_count: 2, unique_products: 1, total_abs_quantity: 1200, average_unit_price: 1.85, month: 11, weekday: 4, hour: 19, country: "United Kingdom" },
+        intl: { line_count: 14, unique_products: 12, total_abs_quantity: 160, average_unit_price: 18.5, month: 12, weekday: 1, hour: 9, country: "France" },
+    };
+    bar.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const p = presets[btn.dataset.preset];
+            if (!p) return;
+            Object.entries(p).forEach(([k, v]) => {
+                if (form.elements[k]) form.elements[k].value = v;
+            });
+            form.requestSubmit();
+        });
+    });
+}
+
 /* ---------- Start ---------- */
 async function init() {
     $("noUK").addEventListener("change", drawCountries);
+    $("sidebarToggle")?.addEventListener("click", () => $("appSidebar")?.classList.toggle("open"));
     setupCustomerDrawer();
     setupThemeToggle();
     setupDatasetSwitcher();
+    setupPresets();
+    loadDbStatus();
+    loadRecentPredictions();
     try {
         const [summary, chartData, model, segs, anoms, modelComp, insights] = await Promise.all([
             getJSON("/api/summary"), getJSON("/api/charts"), getJSON("/api/model"),
@@ -773,6 +1025,25 @@ function setupUploadAnalyzer() {
             pickFile(e.dataTransfer.files[0]);
         }
     });
+
+    const sampleBtn = $("sampleCsvBtn");
+    if (sampleBtn) {
+        sampleBtn.addEventListener("click", async () => {
+            sampleBtn.disabled = true;
+            try {
+                const res = await fetch("/api/sample-template.csv");
+                if (!res.ok) throw new Error("Could not fetch sample template");
+                const blob = await res.blob();
+                const sampleFile = new File([blob], "sample_retail_transactions.csv", { type: "text/csv" });
+                pickFile(sampleFile);
+                analyzeBtn.click();
+            } catch (err) {
+                showToast(err.message, "warn");
+            } finally {
+                sampleBtn.disabled = false;
+            }
+        });
+    }
 
     analyzeBtn.addEventListener("click", async () => {
         if (!selectedFile) return;

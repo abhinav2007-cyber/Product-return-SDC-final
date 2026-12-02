@@ -300,3 +300,29 @@ def test_upload_and_switch_dataset():
     res_sum = client.get(f"/api/summary?dataset_id={report_id}")
     assert res_sum.status_code == 200
     assert res_sum.json()["total_invoices"] > 0
+
+
+def test_db_status_and_sqlalchemy_layer(tmp_path):
+    res = client.get("/api/db/status")
+    assert res.status_code == 200
+    assert "connected" in res.json()
+
+    import db
+    prev_engine = db.engine
+    prev_sess = db.SessionLocal
+    try:
+        test_db_url = f"sqlite:///{tmp_path / 'test_retail.db'}"
+        eng = db.init_engine(test_db_url)
+        assert eng is not None
+        db.log_prediction("invoice_cancel", {"line_count": 5}, 0.81, "High", True)
+        status_data = db.get_db_status()
+        assert status_data["connected"] is True
+        assert status_data["tables"]["prediction_logs"] == 1
+        recent = db.get_recent_predictions(limit=5)
+        assert len(recent) == 1
+        assert recent[0]["risk_level"] == "High"
+    finally:
+        if db.engine is not None:
+            db.engine.dispose()
+        db.engine = prev_engine
+        db.SessionLocal = prev_sess
