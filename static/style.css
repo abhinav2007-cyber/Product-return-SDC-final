@@ -248,17 +248,20 @@ main {
 
 .insights-strip {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 12px;
-    margin-top: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 22px;
+}
+@media (max-width: 780px) {
+    .insights-strip { grid-template-columns: 1fr; }
 }
 .insight-chip {
     background: var(--surface);
     border: 1px solid var(--line);
     border-left: 3px solid var(--accent);
     border-radius: 10px;
-    padding: 12px 14px;
-    font-size: 0.85rem;
+    padding: 14px 18px;
+    font-size: 0.86rem;
     color: var(--ink);
     box-shadow: var(--shadow-sm);
     display: flex;
@@ -1374,16 +1377,26 @@ td.num,
     font-family: "JetBrains Mono", "IBM Plex Sans", monospace;
 }
 
-/* 3-Column Overview Grid */
+/* Clean 2-Row Executive Overview Grid */
 .overview-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 24px;
+    margin-top: 24px !important;
+}
+
+.overview-grid > .panel:first-child {
+    grid-column: 1 / -1;
+}
+
+.overview-grid > .panel:first-child .plot {
+    height: 310px;
 }
 
 .overview-grid .panel {
     display: flex;
     flex-direction: column;
+    padding: 24px 26px;
 }
 
 .overview-grid .plot {
@@ -1422,8 +1435,8 @@ td.num,
 .overview-shortcuts {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-    margin-top: 20px;
+    gap: 16px;
+    margin-top: 24px;
 }
 
 .shortcut-card {
@@ -1473,13 +1486,7 @@ td.num,
     .overview-shortcuts { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 1240px) {
-    .overview-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 780px) {
+@media (max-width: 920px) {
     .overview-grid {
         grid-template-columns: 1fr;
     }
