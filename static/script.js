@@ -111,6 +111,60 @@ function getRolePerms() {
     const role = currentUser?.role || "Guest";
     return ROLE_CONFIG[role] || ROLE_CONFIG.Viewer;
 }
+const TELESCOPE_SHORT_LABELS = {
+    overview: "Overview",
+    merchandising: "Products",
+    customers: "Customers",
+    finance: "Finance & Risk",
+    method: "Predictor",
+    upload: "Analyze Data",
+    admin: "Admin",
+};
+
+function updateMetallicPill() {
+    const nav = document.querySelector("#telescopeNav .telescope-items");
+    const pill = nav?.querySelector(".metallic-pill-h");
+    const activeTab = nav?.querySelector(".nav-tab.active");
+    if (!nav || !pill || !activeTab || activeTab.hidden) {
+        if (pill) pill.style.opacity = "0";
+        return;
+    }
+    if (activeTab.classList.contains("nav-tab-cta")) {
+        pill.style.opacity = "0";
+        return;
+    }
+    pill.style.opacity = "1";
+    pill.style.width = `${activeTab.offsetWidth}px`;
+    pill.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+}
+
+function setupTelescopeRail() {
+    const rail = $("telescopeNav");
+    const toggle = $("telescopeToggle");
+    if (!rail || !toggle) return;
+
+    const saved = localStorage.getItem("rg_rail_expanded");
+    const startExpanded = saved === null ? true : saved === "1";
+    rail.classList.toggle("expanded", startExpanded);
+    toggle.setAttribute("aria-expanded", String(startExpanded));
+
+    toggle.addEventListener("click", () => {
+        const expanded = rail.classList.toggle("expanded");
+        toggle.setAttribute("aria-expanded", String(expanded));
+        localStorage.setItem("rg_rail_expanded", expanded ? "1" : "0");
+        setTimeout(updateMetallicPill, 180);
+    });
+
+    rail.addEventListener("mousemove", (e) => {
+        const rect = rail.getBoundingClientRect();
+        rail.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+        rail.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    });
+
+    window.addEventListener("resize", () => requestAnimationFrame(updateMetallicPill));
+    requestAnimationFrame(updateMetallicPill);
+}
+
 function updateView() {
     const hash = (window.location.hash || "#overview").replace("#", "").toLowerCase();
     const active = VIEWS.includes(hash) ? hash : "overview";
@@ -121,7 +175,8 @@ function updateView() {
         if (tab) tab.classList.toggle("active", v === active);
     });
     if ($("viewTitle")) $("viewTitle").textContent = VIEW_TITLES[active] || "Product Return & Cancellation Analysis";
-    $("appSidebar")?.classList.remove("open");
+    if ($("telescopeActiveLabel")) $("telescopeActiveLabel").textContent = TELESCOPE_SHORT_LABELS[active] || "Overview";
+    requestAnimationFrame(updateMetallicPill);
     // Trigger Chart.js recalculation when visible
     setTimeout(() => {
         Object.values(charts).forEach((c) => {
@@ -150,6 +205,13 @@ const gridScale = (extra = {}) => ({
     grid: { color: css("--chart-grid"), borderDash: [4, 4] },
     border: { display: false },
     beginAtZero: true,
+    ticks: {
+        callback: (v) => {
+            if (typeof v !== "number") return v;
+            if (Math.abs(v) >= 1000) return `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k`;
+            return v;
+        },
+    },
     ...extra,
 });
 
@@ -175,6 +237,11 @@ function barChart(id, labels, values, label, { horizontal = false, fullLabels = 
                     onClick(labels[elements[0].index]);
                 }
             },
+            onHover: (e, elements) => {
+                if (e.native && e.native.target) {
+                    e.native.target.style.cursor = (onClick && elements.length > 0) ? "pointer" : "default";
+                }
+            },
             scales: horizontal ? { x: gridScale(), y: { grid: { display: false }, border: { display: false } } }
                                : { y: gridScale(), x: { grid: { display: false }, border: { display: false } } },
             plugins: { tooltip: { callbacks: { title: (items) => fullLabels[items[0].dataIndex] } } },
@@ -184,7 +251,21 @@ function barChart(id, labels, values, label, { horizontal = false, fullLabels = 
 
 let countryRows = [];
 function drawCountries() {
-    const rows = $("noUK").checked ? countryRows.filter((r) => r.Country !== "United Kingdom") : countryRows;
+    const wrap = $("noUKWrap");
+    const chk = $("noUK");
+    const lbl = $("noUKLabel");
+    const topCountry = countryRows.length ? countryRows[0].Country : "";
+    const totalNeg = countryRows.reduce((s, r) => s + (r.negative_records || 0), 0);
+    const topShare = totalNeg > 0 && countryRows.length ? (countryRows[0].negative_records || 0) / totalNeg : 0;
+    const showDominantToggle = countryRows.length >= 3 && topShare > 0.5 && topCountry;
+
+    if (wrap) wrap.hidden = !showDominantToggle;
+    if (lbl && topCountry) lbl.textContent = `Hide ${topCountry} to compare the rest`;
+    if (!showDominantToggle && chk) chk.checked = false;
+
+    const rows = (showDominantToggle && chk && chk.checked)
+        ? countryRows.filter((r) => r.Country !== topCountry)
+        : countryRows;
     barChart("countryChart", rows.map((r) => r.Country), rows.map((r) => r.negative_records), "Negative-quantity lines", {
         onClick: (country) => navigateToFilteredRecords({ country }),
     });
@@ -197,6 +278,65 @@ function navigateToFilteredRecords({ country = null, month = null } = {}) {
     resetAndLoad();
     const label = country ? `Country: ${country}` : month ? `Month: ${MONTHS[month - 1]}` : "Filtered";
     showToast(`Filtered Finance & Risk by ${label}`, "ok");
+}
+
+let productRows = [];
+let productChartMode = "volume";
+let productMinRate = 0;
+let customerRows = [];
+let customerChartMode = "volume";
+
+function drawProductChart() {
+    if (!productRows.length) return;
+    const isRate = productChartMode === "rate";
+    const sorted = isRate
+        ? [...productRows].sort((a, b) => b.return_rate - a.return_rate)
+        : productRows;
+    const labels = sorted.map((r) => trunc(r.Description));
+    const fullLabels = sorted.map((r) => r.Description);
+    const values = sorted.map((r) => (isRate ? Number((r.return_rate * 100).toFixed(1)) : r.negative_records));
+    const metricLabel = isRate ? "Return rate (%)" : "Returned lines";
+    barChart("productChart", labels, values, metricLabel, {
+        horizontal: true,
+        fullLabels,
+        onClick: (label) => {
+            const idx = labels.indexOf(label);
+            const full = idx >= 0 ? fullLabels[idx] : label;
+            if ($("productSearch")) $("productSearch").value = full;
+            loadProducts(full);
+        },
+    });
+}
+
+function renderProductKpis(p) {
+    if (!p || !p.length) return;
+    const top = p[0];
+    const peak = p.reduce((best, r) => (r.return_rate > best.return_rate ? r : best), p[0]);
+    const avgRate = p.reduce((acc, r) => acc + r.return_rate, 0) / p.length;
+    const totalNeg = p.reduce((acc, r) => acc + r.negative_records, 0);
+
+    if ($("p-top-count")) $("p-top-count").textContent = `${nf.format(top.negative_records)} lines`;
+    if ($("p-top-name")) $("p-top-name").textContent = trunc(top.Description, 34);
+    if ($("p-peak-rate")) $("p-peak-rate").textContent = pct1(peak.return_rate);
+    if ($("p-peak-name")) $("p-peak-name").textContent = trunc(peak.Description, 34);
+    if ($("p-avg-rate")) $("p-avg-rate").textContent = pct1(avgRate);
+    if ($("p-total-neg")) $("p-total-neg").textContent = nf.format(totalNeg);
+}
+
+function drawCustomerChart() {
+    if (!customerRows.length) return;
+    const isRate = customerChartMode === "rate";
+    const sorted = isRate
+        ? [...customerRows].sort((a, b) => (b.return_rate || 0) - (a.return_rate || 0))
+        : customerRows;
+    const labels = sorted.map((r) => r.CustomerID);
+    const values = sorted.map((r) => (isRate ? Number(((r.return_rate || 0) * 100).toFixed(1)) : r.negative_records));
+    const metricLabel = isRate ? "Return rate (%)" : "Returned lines";
+    barChart("customerChart", labels, values, metricLabel, {
+        onClick: (cid) => {
+            selectCustomer(cid);
+        }
+    });
 }
 
 function renderCharts(d) {
@@ -218,6 +358,11 @@ function renderCharts(d) {
             },
             options: {
                 scales: { y: gridScale(), x: { grid: { display: false } } },
+                onHover: (e, elements) => {
+                    if (e.native && e.native.target) {
+                        e.native.target.style.cursor = elements.length > 0 ? "pointer" : "default";
+                    }
+                },
                 onClick: (e, elements) => {
                     if (elements.length > 0) {
                         const row = d.monthly[elements[0].index];
@@ -231,25 +376,29 @@ function renderCharts(d) {
         });
     }
 
-    const p = d.products;
+    productRows = d.products || [];
+    renderProductKpis(productRows);
     if ($("n-products")) {
-        $("n-products").textContent = p.length ? `${trunc(p[0].Description, 40)} leads with ${p[0].negative_records} (${(p[0].return_rate * 100).toFixed(1)}% of its lines).` : "";
+        $("n-products").textContent = productRows.length
+            ? `${trunc(productRows[0].Description, 40)} leads with ${productRows[0].negative_records} returned lines (${(productRows[0].return_rate * 100).toFixed(1)}% of its orders).`
+            : "";
     }
-    barChart("productChart", p.map((r) => trunc(r.Description)), p.map((r) => r.negative_records), "Negative-quantity lines",
-             { horizontal: true, fullLabels: p.map((r) => r.Description) });
+    drawProductChart();
 
     countryRows = d.countries;
     drawCountries();
 
-    const c = d.customers;
-    if ($("n-customers")) {
-        $("n-customers").textContent = c.length ? `Customer ${c[0].CustomerID} has ${c[0].negative_records} negative-quantity lines. Click a customer bar to filter their records.` : "";
+    customerRows = d.customers || [];
+    if (customerRows.length) {
+        if ($("c-top-count")) $("c-top-count").textContent = `${nf.format(customerRows[0].negative_records)} lines`;
+        if ($("c-top-id")) $("c-top-id").textContent = `Customer ${customerRows[0].CustomerID} (${pct1(customerRows[0].return_rate || 0)} rate)`;
     }
-    barChart("customerChart", c.map((r) => r.CustomerID), c.map((r) => r.negative_records), "Negative-quantity lines", {
-        onClick: (cid) => {
-            selectCustomer(cid);
-        }
-    });
+    if ($("n-customers")) {
+        $("n-customers").textContent = customerRows.length
+            ? `Customer ${customerRows[0].CustomerID} leads with ${customerRows[0].negative_records} returned lines.`
+            : "";
+    }
+    drawCustomerChart();
 }
 
 function selectCustomer(cid) {
@@ -314,6 +463,7 @@ function renderSummary(s) {
     if ($("breakdownChart")) {
         const completed = Math.max(0, (s.total_invoices || 0) - (s.cancellations || 0));
         const cancelled = s.cancellations || 0;
+        if ($("breakdownPct")) $("breakdownPct").textContent = `${(s.cancellation_rate * 100).toFixed(1)}%`;
         draw("breakdownChart", {
             type: "doughnut",
             data: {
@@ -337,6 +487,10 @@ function renderSummary(s) {
 
 function renderModel(m) {
     const t = m.test, pct = (v) => (v * 100).toFixed(1) + "%";
+    if ($("m-best-name")) $("m-best-name").textContent = m.name || "Random Forest";
+    if ($("m-best-auc") && t?.pr_auc != null) $("m-best-auc").textContent = t.pr_auc.toFixed(3);
+    if ($("m-threshold")) $("m-threshold").textContent = m.threshold != null ? `${(m.threshold * 100).toFixed(1)}%` : "73.3%";
+
     const box = $("model");
     box.replaceChildren();
     const h = document.createElement("h3");
@@ -378,6 +532,8 @@ function facts(el, pairs) {
 
 function renderLineModel(m) {
     const t = m.test, base = Object.entries(m.baseline_pr_auc).sort((a, b) => b[1] - a[1])[0];
+    if ($("m-line-auc") && t?.pr_auc != null) $("m-line-auc").textContent = t.pr_auc.toFixed(3);
+    if ($("m-line-lift") && t?.lift_top10 != null) $("m-line-lift").textContent = `${t.lift_top10}× lift in top 10% riskiest lines`;
     $("lm-label").textContent = m.label + ` Tested on sales from ${m.test_period_start} onward, so the model never sees the future.`;
     facts($("lm-facts"), [
         ["Chosen model", m.name],
@@ -399,31 +555,140 @@ function renderLineModel(m) {
 
 function renderSegments(s) {
     const names = [...new Set(s.summary.map((r) => r.segment))];
-    const palette = ["#0f766e", "#b45309", "#6d5bd0", "#b42318", "#2f7d4f", "#0369a1"];
-    $("n-seg").textContent = `${s.k} groups found by clustering on activity and return behaviour (silhouette ${s.silhouette}). Labels are assigned from each group's profile.`;
+    const palette = ["#2dd4bf", "#f59e0b", "#818cf8", "#f87171", "#34d399", "#38bdf8"];
+
+    const totalCust = s.summary.reduce((acc, r) => acc + (r.customers || 0), 0);
+    const topSeg = s.summary.reduce((best, r) => (r.share_of_returned_value > best.share_of_returned_value ? r : best), s.summary[0] || {});
+    if ($("c-total-cust")) $("c-total-cust").textContent = nf.format(totalCust);
+    if ($("c-risk-share") && topSeg.share_of_returned_value !== undefined) $("c-risk-share").textContent = pct1(topSeg.share_of_returned_value);
+    if ($("c-risk-seg") && topSeg.segment) $("c-risk-seg").textContent = `${topSeg.segment} segment`;
+    if ($("c-silhouette")) $("c-silhouette").textContent = Number(s.silhouette).toFixed(3);
+    if ($("c-sil-label")) {
+        const q = s.silhouette >= 0.5 ? "Strong separation" : (s.silhouette >= 0.3 ? "Moderate-good separation" : "Overlapping clusters");
+        $("c-sil-label").textContent = `${s.k} clusters · ${q}`;
+    }
+
+    $("n-seg").textContent = `${s.k} behavioral groups clustered on order frequency & return activity (silhouette ${s.silhouette}).`;
     draw("segmentChart", {
         type: "scatter",
         data: { datasets: names.map((n, i) => ({
-            label: n, backgroundColor: palette[i % palette.length] + "99", pointRadius: 3,
+            label: n,
+            backgroundColor: palette[i % palette.length] + "aa",
+            borderColor: palette[i % palette.length],
+            borderWidth: 1,
+            pointRadius: 3.5,
+            pointHoverRadius: 6,
             data: s.points.filter((p) => p.segment === n).map((p) => ({ x: p.pc1, y: p.pc2 })),
         })) },
         options: {
             plugins: { legend: { display: true, position: "bottom" } },
-            scales: { x: { grid: { color: css("--chart-grid") }, title: { display: true, text: "Component 1" } },
-                      y: { grid: { color: css("--chart-grid") }, title: { display: true, text: "Component 2" } } },
+            scales: {
+                x: { grid: { color: css("--chart-grid") }, title: { display: true, text: "Order Activity (Low → High)" } },
+                y: { grid: { color: css("--chart-grid") }, title: { display: true, text: "Return Frequency (Low → High)" } },
+            },
         },
     });
     const body = $("segTable");
     body.replaceChildren();
-    s.summary.forEach((r) => addRow(body, [r.segment, nf.format(r.customers), r.median_invoices, pct1(r.return_line_rate), pct1(r.share_of_returned_value)], [1, 2, 3, 4]));
+    s.summary.forEach((r, idx) => {
+        const color = palette[names.indexOf(r.segment) % palette.length];
+        const tr = body.insertRow();
+
+        const tdSeg = tr.insertCell();
+        const segBadge = document.createElement("span");
+        segBadge.className = "seg-badge";
+        segBadge.innerHTML = `<i class="seg-dot" style="background:${color};box-shadow:0 0 8px ${color}88"></i>`;
+        segBadge.appendChild(document.createTextNode(r.segment));
+        tdSeg.appendChild(segBadge);
+
+        const tdCust = tr.insertCell();
+        tdCust.className = "num";
+        tdCust.textContent = nf.format(r.customers);
+
+        const tdMed = tr.insertCell();
+        tdMed.className = "num";
+        tdMed.textContent = r.median_invoices;
+
+        const tdRate = tr.insertCell();
+        tdRate.className = "num";
+        const rTier = r.return_line_rate >= 0.25 ? "High" : (r.return_line_rate >= 0.12 ? "Medium" : "Low");
+        const rW = Math.min(100, Math.max(4, Math.round(r.return_line_rate * 100)));
+        tdRate.innerHTML = `<span class="risk-cell"><span>${pct1(r.return_line_rate)}</span><span class="risk-mini-bar risk-${rTier}"><i style="width:${rW}%"></i></span></span>`;
+
+        const tdShare = tr.insertCell();
+        tdShare.className = "num";
+        const sW = Math.min(100, Math.max(4, Math.round(r.share_of_returned_value * 100)));
+        tdShare.innerHTML = `<span class="risk-cell"><span>${pct1(r.share_of_returned_value)}</span><span class="risk-mini-bar risk-Medium"><i style="width:${sW}%"></i></span></span>`;
+
+        const tdAct = tr.insertCell();
+        const actBadge = document.createElement("span");
+        if (r.share_of_returned_value >= 0.5 || r.return_line_rate >= 0.25) {
+            actBadge.className = "insight-badge insight-high";
+            actBadge.textContent = "VIP / Quality Outreach";
+        } else if (r.return_line_rate >= 0.12) {
+            actBadge.className = "insight-badge insight-mid";
+            actBadge.textContent = "Monitor Return Policy";
+        } else {
+            actBadge.className = "risk-badge risk-badge-Low";
+            actBadge.textContent = "Standard Retention";
+        }
+        tdAct.appendChild(actBadge);
+    });
 }
 
 function renderAnomalies(a) {
     $("n-anom").textContent = `${nf.format(a.flagged)} of ${nf.format(a.invoices)} invoices stand out from similar invoices (Isolation Forest). Largest shown.`;
+    const topRows = a.rows.slice(0, 10);
+    const pctFlagged = a.invoices ? ((a.flagged / a.invoices) * 100).toFixed(2) : "0.00";
+    const maxRow = topRows.reduce((best, r) => (Math.abs(r.value) > Math.abs(best.value || 0) ? r : best), topRows[0] || {});
+    const totalExposure = topRows.reduce((acc, r) => acc + Math.abs(r.value || 0), 0);
+
+    if ($("f-anom-count")) $("f-anom-count").textContent = nf.format(a.flagged);
+    if ($("f-anom-pct")) $("f-anom-pct").textContent = `${pctFlagged}% of ${nf.format(a.invoices)} invoices`;
+    if ($("f-top-val") && maxRow.value !== undefined) $("f-top-val").textContent = money.format(Math.abs(maxRow.value));
+    if ($("f-top-inv") && maxRow.InvoiceNo) $("f-top-inv").textContent = `Invoice ${maxRow.InvoiceNo} (${maxRow.Type})`;
+    if ($("f-exposure")) $("f-exposure").textContent = money.format(totalExposure);
+
     const body = $("anomTable");
     body.replaceChildren();
-    a.rows.slice(0, 10).forEach((r) => addRow(body, [r.InvoiceNo, r.Type, nf.format(r.units), money.format(r.value), r.Reason], [2, 3]));
-    if (!a.rows.length) addRow(body, ["No unusual invoices found."]);
+    if (!a.rows.length) {
+        addRow(body, ["No unusual invoices found."]);
+        return;
+    }
+    topRows.forEach((r) => {
+        const tr = body.insertRow();
+
+        const tdInv = tr.insertCell();
+        const invBtn = document.createElement("button");
+        invBtn.type = "button";
+        invBtn.className = "cust-link anom-inv-btn";
+        invBtn.textContent = r.InvoiceNo;
+        invBtn.title = "Inspect line items for this invoice below";
+        invBtn.addEventListener("click", () => {
+            if ($("search")) $("search").value = r.InvoiceNo;
+            resetAndLoad();
+            $("recordsPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        tdInv.appendChild(invBtn);
+
+        const tdType = tr.insertCell();
+        const isCancel = String(r.Type || "").toLowerCase().includes("cancel");
+        const typeBadge = document.createElement("span");
+        typeBadge.className = isCancel ? "risk-badge risk-badge-High" : "risk-badge risk-badge-Low";
+        typeBadge.textContent = r.Type;
+        tdType.appendChild(typeBadge);
+
+        const tdUnits = tr.insertCell();
+        tdUnits.className = "num";
+        tdUnits.textContent = nf.format(r.units);
+
+        const tdVal = tr.insertCell();
+        tdVal.className = "num";
+        tdVal.textContent = money.format(r.value);
+
+        const tdWhy = tr.insertCell();
+        tdWhy.textContent = r.Reason;
+    });
 }
 
 function renderCleaning(c) {
@@ -439,26 +704,28 @@ function renderCleaning(c) {
 }
 
 /* ---------- Products Table (Merchandising View) ---------- */
+let productsAbort = null;
 async function loadProducts(q = "") {
+    if (productsAbort) productsAbort.abort();
+    productsAbort = new AbortController();
     try {
-        const data = await getJSON(withDataset(`/api/products?q=${encodeURIComponent(q)}&per_page=10`));
+        const limit = Number($("productLimit")?.value || 10);
+        const data = await getJSON(withDataset(`/api/products?q=${encodeURIComponent(q)}&per_page=${limit}`), { signal: productsAbort.signal });
         const tbody = $("productTableBody");
         if (!tbody) return;
         tbody.replaceChildren();
-        // Feature 4: Update product CSV download link with current query
         const pLink = $("productExportLink");
         if (pLink) pLink.href = withDataset(`/api/products.csv?q=${encodeURIComponent(q)}`);
-        if (!data.rows.length) {
+        const rows = (data.rows || []).filter((r) => r.return_rate >= productMinRate);
+        if (!rows.length) {
             const tr = tbody.insertRow();
+            tr.className = "empty-row";
             const td = tr.insertCell();
             td.colSpan = 6;
-            td.textContent = "No products found.";
-            td.style.textAlign = "center";
+            td.textContent = "No products match the current search or risk filter.";
             return;
         }
-        // Find max return_rate for insight threshold (Feature 3)
-        const maxRate = data.rows.reduce((m, r) => Math.max(m, r.return_rate), 0);
-        data.rows.forEach((r) => {
+        rows.forEach((r) => {
             const tr = tbody.insertRow();
             const tdDesc = tr.insertCell();
             tdDesc.textContent = r.Description;
@@ -471,27 +738,33 @@ async function loadProducts(q = "") {
             const tdNeg = tr.insertCell();
             tdNeg.textContent = nf.format(r.negative_records);
             tdNeg.className = "num neg";
+
             const tdRate = tr.insertCell();
-            tdRate.textContent = pct1(r.return_rate);
             tdRate.className = "num";
-            // Feature 3: Insight badge
+            const riskTier = r.return_rate >= 0.4 ? "High" : (r.return_rate >= 0.25 ? "Medium" : "Low");
+            const barW = Math.min(100, Math.max(4, Math.round(r.return_rate * 100)));
+            tdRate.innerHTML = `<span class="risk-cell"><span>${pct1(r.return_rate)}</span><span class="risk-mini-bar risk-${riskTier}"><i style="width:${barW}%"></i></span></span>`;
+
             const tdInsight = tr.insertCell();
             if (r.return_rate >= 0.4) {
                 const badge = document.createElement("span");
                 badge.className = "insight-badge insight-high";
-                badge.textContent = "⚠ High return rate";
+                badge.textContent = "⚠ High Return Risk";
                 tdInsight.appendChild(badge);
-            } else if (r.return_rate >= 0.2) {
+            } else if (r.return_rate >= 0.25) {
                 const badge = document.createElement("span");
                 badge.className = "insight-badge insight-mid";
-                badge.textContent = "↑ Elevated";
+                badge.textContent = "↑ Watch Closely";
                 tdInsight.appendChild(badge);
             } else {
-                tdInsight.textContent = "–";
-                tdInsight.style.color = "var(--muted)";
+                const badge = document.createElement("span");
+                badge.className = "risk-badge risk-badge-Low";
+                badge.textContent = "✓ Normal";
+                tdInsight.appendChild(badge);
             }
         });
     } catch (err) {
+        if (err.name === "AbortError") return;
         console.error("Failed loading products", err);
     }
 }
@@ -538,6 +811,7 @@ function renderResult(r) {
     hint.className = "note";
     hint.textContent = `The black marker is the decision threshold (${(r.threshold * 100).toFixed(0)}%).`;
     box.append(gauge, pct, verdict, bar, hint);
+    appendSessionPrediction("Invoice Risk", r.probability, r.risk, r.flagged);
     loadRecentPredictions();
 }
 
@@ -595,18 +869,22 @@ function queryString(extra = {}) {
     return params.toString();
 }
 
+let recordsAbort = null;
 async function loadRecords() {
     renderActiveFilters();
+    if (recordsAbort) recordsAbort.abort();
+    recordsAbort = new AbortController();
     try {
-        const data = await getJSON(withDataset(`/api/records?${queryString({ page: state.page, sort: state.sort, dir: state.dir })}`));
+        const data = await getJSON(withDataset(`/api/records?${queryString({ page: state.page, sort: state.sort, dir: state.dir })}`), { signal: recordsAbort.signal });
         state.page = data.page;
         const tbody = $("records");
         tbody.replaceChildren();
+        if ($("f-records-total")) $("f-records-total").textContent = nf.format(data.total);
         if (!data.rows.length) {
             const tr = tbody.insertRow();
             tr.className = "empty-row";
             const td = tr.insertCell();
-            td.colSpan = 7;
+            td.colSpan = 8;
             td.textContent = "No records match these filters. Clear the search or choose All countries.";
         }
         data.rows.forEach((r) => {
@@ -617,6 +895,15 @@ async function loadRecords() {
                     const span = document.createElement("span");
                     span.textContent = v;
                     td.appendChild(span);
+                } else if (i === 6) {
+                    const reasonText = String(v || "");
+                    const pill = document.createElement("span");
+                    const lower = reasonText.toLowerCase();
+                    if (lower.includes("cancel")) pill.className = "risk-badge risk-badge-High";
+                    else if (lower.includes("negative")) pill.className = "risk-badge risk-badge-Medium";
+                    else pill.className = "reason-pill-indigo";
+                    pill.textContent = reasonText;
+                    td.appendChild(pill);
                 } else {
                     td.textContent = v;
                 }
@@ -641,42 +928,13 @@ async function loadRecords() {
             } else {
                 tdRisk.textContent = "–";
             }
-            // Review status dropdown (MySQL CRUD Update)
-            const tdReview = tr.insertCell();
-            const selRev = document.createElement("select");
-            selRev.className = "review-select";
-            selRev.setAttribute("aria-label", `Review status for ${r.InvoiceNo}`);
-            ["Pending", "Verified", "Dismissed"].forEach((st) => selRev.append(new Option(st, st)));
-            selRev.value = r.review_status || "Pending";
-            if (!getRolePerms().canReview) {
-                selRev.disabled = true;
-                selRev.title = "Sign in as Finance or Admin to update review status";
-            }
-            selRev.addEventListener("change", async () => {
-                try {
-                    await getJSON("/api/records/review", {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            dataset_id: activeDatasetId,
-                            invoice_no: String(r.InvoiceNo),
-                            stock_code: String(r.StockCode || ""),
-                            status: selRev.value,
-                        }),
-                    });
-                    showToast(`Updated ${r.InvoiceNo} → ${selRev.value}`, "ok");
-                } catch (err) {
-                    showToast(err.message, "warn");
-                    if (err.message.toLowerCase().includes("authentication")) $("authOpenBtn")?.click();
-                }
-            });
-            tdReview.appendChild(selRev);
         });
         $("pageInfo").textContent = `${nf.format(data.total)} records · page ${data.page} of ${data.pages}`;
         $("prev").disabled = data.page <= 1;
         $("next").disabled = data.page >= data.pages;
         $("exportLink").href = withDataset(`/api/records.csv?${queryString({ sort: state.sort, dir: state.dir })}`);
     } catch (err) {
+        if (err.name === "AbortError") return;
         showError(err.message);
     }
 }
@@ -752,12 +1010,78 @@ function setupTable(countries) {
             pTimer = setTimeout(() => loadProducts(pSearch.value), 250);
         });
     }
+
+    $("prodChartVolBtn")?.addEventListener("click", () => {
+        productChartMode = "volume";
+        $("prodChartVolBtn").classList.add("active");
+        $("prodChartRateBtn")?.classList.remove("active");
+        drawProductChart();
+    });
+    $("prodChartRateBtn")?.addEventListener("click", () => {
+        productChartMode = "rate";
+        $("prodChartRateBtn").classList.add("active");
+        $("prodChartVolBtn")?.classList.remove("active");
+        drawProductChart();
+    });
+    $("productLimit")?.addEventListener("change", () => loadProducts(pSearch?.value || ""));
+    document.querySelectorAll(".prod-risk-filter").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            productMinRate = Number(btn.dataset.minrate || 0);
+            document.querySelectorAll(".prod-risk-filter").forEach((b) => b.classList.toggle("active", b === btn));
+            loadProducts(pSearch?.value || "");
+        });
+    });
+
+    $("custChartVolBtn")?.addEventListener("click", () => {
+        customerChartMode = "volume";
+        $("custChartVolBtn").classList.add("active");
+        $("custChartRateBtn")?.classList.remove("active");
+        drawCustomerChart();
+    });
+    $("custChartRateBtn")?.addEventListener("click", () => {
+        customerChartMode = "rate";
+        $("custChartRateBtn").classList.add("active");
+        $("custChartVolBtn")?.classList.remove("active");
+        drawCustomerChart();
+    });
+    $("customerLookupForm")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const cid = ($("customerLookupInput")?.value || "").trim();
+        if (!cid) return;
+        openCustomerDrawer(cid);
+    });
+
+    document.querySelectorAll(".fin-reason-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const val = btn.dataset.reason || "";
+            if ($("reasonFilter")) $("reasonFilter").value = val;
+            document.querySelectorAll(".fin-reason-pill").forEach((b) => b.classList.toggle("active", b === btn));
+            resetAndLoad();
+        });
+    });
+    $("reasonFilter")?.addEventListener("change", () => {
+        const val = $("reasonFilter")?.value || "";
+        document.querySelectorAll(".fin-reason-pill").forEach((b) => b.classList.toggle("active", (b.dataset.reason || "") === val));
+    });
+    $("resetFinanceFilters")?.addEventListener("click", () => {
+        if ($("search")) $("search").value = "";
+        if ($("countryFilter")) $("countryFilter").value = "";
+        if ($("reasonFilter")) $("reasonFilter").value = "";
+        if ($("monthFilter")) $("monthFilter").value = "0";
+        document.querySelectorAll(".fin-reason-pill").forEach((b) => b.classList.toggle("active", (b.dataset.reason || "") === ""));
+        resetAndLoad();
+    });
 }
 
 /* ---------- Feature 5: Model Comparison ---------- */
 function renderModelComparison(mc) {
     const whyEl = $("mc-why");
     if (whyEl) whyEl.textContent = mc.why || "";
+    const winner = (mc.models || []).find((r) => r.selected);
+    if (winner) {
+        if ($("m-best-name")) $("m-best-name").textContent = winner.model;
+        if ($("m-best-auc")) $("m-best-auc").textContent = winner.cv_pr_auc.toFixed(4);
+    }
 
     const tbody = $("modelCompTable");
     if (tbody) {
@@ -841,16 +1165,27 @@ function setupThemeToggle() {
     const html = document.documentElement;
     const saved = localStorage.getItem("theme");
     if (saved) html.dataset.theme = saved;
-    btn.textContent = (html.dataset.theme === "light") ? "🌙" : "☀️";
+    btn.textContent = (html.dataset.theme === "light") ? "🌙 Dark" : "☀️ Light";
 
     btn.addEventListener("click", () => {
         const isDark = html.dataset.theme !== "light";
         html.dataset.theme = isDark ? "light" : "dark";
         localStorage.setItem("theme", html.dataset.theme);
-        btn.textContent = isDark ? "🌙" : "☀️";
+        btn.textContent = isDark ? "🌙 Dark" : "☀️ Light";
         setTimeout(() => {
-            Chart.defaults.color = css("--muted");
-            Object.values(charts).forEach((c) => { if (c && typeof c.update === "function") c.update(); });
+            const muted = css("--muted");
+            const gridColor = css("--chart-grid");
+            Chart.defaults.color = muted;
+            Object.values(charts).forEach((c) => {
+                if (!c || typeof c.update !== "function") return;
+                if (c.options?.scales) {
+                    Object.values(c.options.scales).forEach((s) => {
+                        if (s.grid) s.grid.color = gridColor;
+                        if (s.ticks) s.ticks.color = muted;
+                    });
+                }
+                c.update();
+            });
         }, 50);
     });
 }
@@ -866,12 +1201,31 @@ function setupDualPredictor(countries) {
         tabInvoice.addEventListener("click", () => {
             tabInvoice.classList.add("active"); tabLine.classList.remove("active");
             wrapInvoice.hidden = false; wrapLine.hidden = true;
+            if ($("predictorHeading")) $("predictorHeading").textContent = "Check an order";
         });
         tabLine.addEventListener("click", () => {
             tabLine.classList.add("active"); tabInvoice.classList.remove("active");
             wrapLine.hidden = false; wrapInvoice.hidden = true;
+            if ($("predictorHeading")) $("predictorHeading").textContent = "Check 60-day item return";
         });
     }
+
+    const LINE_PRESETS = {
+        staple: { stock_code: "85123A", quantity: 4, unit_price: 2.55, basket_size: 10, hour: 13, weekday: 2, country: "United Kingdom", customer_id: 17850 },
+        wholesale: { stock_code: "22423", quantity: 48, unit_price: 10.95, basket_size: 35, hour: 9, weekday: 1, country: "United Kingdom", customer_id: 14646 },
+        returner: { stock_code: "22423", quantity: 12, unit_price: 12.75, basket_size: 18, hour: 16, weekday: 4, country: "EIRE", customer_id: 14911 },
+    };
+    document.querySelectorAll(".line-preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const p = LINE_PRESETS[btn.dataset.linepreset];
+            const lf = $("linePredictForm");
+            if (!p || !lf) return;
+            Object.entries(p).forEach(([k, v]) => {
+                if (lf.elements[k]) lf.elements[k].value = v;
+            });
+            document.querySelectorAll(".line-preset-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        });
+    });
 
     const lineForm = $("linePredictForm");
     if (lineForm) {
@@ -932,6 +1286,7 @@ function setupDualPredictor(countries) {
                     hint.className = "note";
                     hint.textContent = `Threshold: ${(thresh * 100).toFixed(1)}% · Product history: ${r.known_product ? "known" : "new"} · Customer history: ${r.known_customer ? "known" : "new"}.`;
                     resBox.append(gauge, pct, verdict, bar, hint);
+                    appendSessionPrediction("60-Day Line Return", p, riskLabel, r.flagged);
                     loadRecentPredictions();
                 }
             } catch (err) {
@@ -959,46 +1314,48 @@ async function loadDbStatus() {
     }
 }
 
+const sessionPredictions = [];
+
+function appendSessionPrediction(modelLabel, probability, riskLevel, flagged) {
+    sessionPredictions.unshift({
+        created_at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+        model_label: modelLabel,
+        probability,
+        risk_level: riskLevel,
+        flagged,
+    });
+    if (sessionPredictions.length > 8) sessionPredictions.pop();
+}
+
+function renderPredictionRows(rows) {
+    const tbody = $("recentPredictionsBody");
+    if (!tbody || !rows.length) return;
+    tbody.replaceChildren();
+    rows.forEach((r) => {
+        const tr = tbody.insertRow();
+        tr.insertCell().textContent = r.created_at || "–";
+        tr.insertCell().textContent = r.model_label || (r.model_type === "line_return_60d" ? "60-Day Line Return" : "Invoice Risk");
+        const tdProb = tr.insertCell();
+        tdProb.textContent = `${(Number(r.probability) * 100).toFixed(1)}%`;
+        tdProb.className = "num";
+        const tdRisk = tr.insertCell();
+        tdRisk.innerHTML = `<span class="risk-badge risk-badge-${r.risk_level}">${r.risk_level}</span>`;
+        tr.insertCell().textContent = r.flagged ? "Yes" : "No";
+    });
+}
+
 async function loadRecentPredictions() {
     const tbody = $("recentPredictionsBody");
     if (!tbody) return;
+    if (sessionPredictions.length) {
+        renderPredictionRows(sessionPredictions);
+    }
     try {
         const data = await getJSON("/api/predictions/recent?limit=5");
-        const rows = data.predictions || [];
-        if (!rows.length) return;
-        tbody.replaceChildren();
-        rows.forEach((r) => {
-            const tr = tbody.insertRow();
-            tr.insertCell().textContent = r.created_at || "–";
-            tr.insertCell().textContent = r.model_type === "line_return_60d" ? "60-Day Line Return" : "Invoice Risk";
-            const tdProb = tr.insertCell();
-            tdProb.textContent = `${(Number(r.probability) * 100).toFixed(1)}%`;
-            tdProb.className = "num";
-            const tdRisk = tr.insertCell();
-            tdRisk.innerHTML = `<span class="risk-badge risk-badge-${r.risk_level}">${r.risk_level}</span>`;
-            tr.insertCell().textContent = r.flagged ? "Yes" : "No";
-            const tdAct = tr.insertCell();
-            tdAct.className = "num";
-            if (getRolePerms().canDeleteLogs) {
-                const delBtn = document.createElement("button");
-                delBtn.type = "button";
-                delBtn.className = "mini-del-btn";
-                delBtn.textContent = "Delete";
-                delBtn.addEventListener("click", async () => {
-                    try {
-                        await getJSON(`/api/predictions/${r.id}`, { method: "DELETE" });
-                        showToast("Prediction log deleted", "ok");
-                        loadRecentPredictions();
-                    } catch (err) {
-                        showToast(err.message, "warn");
-                        if (err.message.toLowerCase().includes("authentication")) $("authOpenBtn")?.click();
-                    }
-                });
-                tdAct.appendChild(delBtn);
-            } else {
-                tdAct.textContent = "–";
-            }
-        });
+        const dbRows = data.predictions || [];
+        if (dbRows.length) {
+            renderPredictionRows([...sessionPredictions, ...dbRows].slice(0, 8));
+        }
     } catch {
         // non-fatal
     }
@@ -1071,125 +1428,15 @@ async function loadAdminUsers() {
 
 function applyRolePermissions() {
     const perms = getRolePerms();
-    if ($("roleBanner")) $("roleBanner").textContent = perms.banner;
-
-    // Show/hide sidebar nav tabs based on allowed views
     VIEWS.forEach((v) => {
         const tab = document.querySelector(`.nav-tab[href="#${v}"]`);
         if (tab) tab.hidden = !perms.views.includes(v);
     });
-
-    // Redirect if current hash is not permitted for this stakeholder role
-    const currentHash = (window.location.hash || "#overview").replace("#", "").toLowerCase();
-    if (!perms.views.includes(currentHash)) {
-        window.location.hash = "#overview";
-        updateView();
-    }
-
     updateDatasetCrudButtons();
-    // Re-render role-dependent controls in tables
-    if ($("records")?.children.length) loadRecords();
-    if ($("recentPredictionsBody")?.children.length) loadRecentPredictions();
-    if (perms.canAdmin) loadAdminUsers();
 }
 
-function renderAuthUser(user) {
-    currentUser = user;
-    const openBtn = $("authOpenBtn");
-    const badgeWrap = $("userBadgeWrap");
-    const badge = $("userRoleBadge");
-    if (user) {
-        if (openBtn) openBtn.hidden = true;
-        if (badgeWrap) badgeWrap.hidden = false;
-        if (badge) badge.textContent = `${user.username} (${user.role})`;
-    } else {
-        if (openBtn) openBtn.hidden = false;
-        if (badgeWrap) badgeWrap.hidden = true;
-    }
+function setupDatasetCrud() {
     applyRolePermissions();
-}
-
-async function setupAuthAndCrud() {
-    try {
-        const me = await getJSON("/api/auth/me");
-        renderAuthUser(me.user || null);
-    } catch {
-        renderAuthUser(null);
-    }
-
-    const modal = $("authModal");
-    const backdrop = $("authBackdrop");
-    const errBox = $("authError");
-    const openModal = () => { if (modal) modal.hidden = false; if (backdrop) backdrop.hidden = false; if (errBox) errBox.hidden = true; };
-    const closeModal = () => { if (modal) modal.hidden = true; if (backdrop) backdrop.hidden = true; };
-
-    $("authOpenBtn")?.addEventListener("click", openModal);
-    $("authCloseBtn")?.addEventListener("click", closeModal);
-    backdrop?.addEventListener("click", closeModal);
-
-    $("tabSignIn")?.addEventListener("click", () => {
-        $("tabSignIn").classList.add("active"); $("tabRegister").classList.remove("active");
-        $("loginForm").hidden = false; $("registerForm").hidden = true;
-    });
-    $("tabRegister")?.addEventListener("click", () => {
-        $("tabRegister").classList.add("active"); $("tabSignIn").classList.remove("active");
-        $("registerForm").hidden = false; $("loginForm").hidden = true;
-    });
-
-    $("loginForm")?.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (errBox) errBox.hidden = true;
-        try {
-            const payload = Object.fromEntries(new FormData(e.target));
-            const res = await getJSON("/api/auth/login", {
-                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
-            });
-            renderAuthUser(res.user);
-            closeModal();
-            showToast(`Signed in as ${res.user.username} (${res.user.role})`, "ok");
-        } catch (err) {
-            if (errBox) { errBox.textContent = err.message; errBox.hidden = false; }
-        }
-    });
-
-    $("registerForm")?.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (errBox) errBox.hidden = true;
-        try {
-            const payload = Object.fromEntries(new FormData(e.target));
-            const res = await getJSON("/api/auth/register", {
-                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
-            });
-            renderAuthUser(res.user);
-            closeModal();
-            showToast(`Account created: ${res.user.username} (${res.user.role})`, "ok");
-        } catch (err) {
-            if (errBox) { errBox.textContent = err.message; errBox.hidden = false; }
-        }
-    });
-
-    document.querySelectorAll(".demo-login-btn").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-            try {
-                const res = await getJSON("/api/auth/login", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ username: btn.dataset.user, password: btn.dataset.pass }),
-                });
-                renderAuthUser(res.user);
-                closeModal();
-                showToast(`Demo login: ${res.user.username} (${res.user.role})`, "ok");
-            } catch (err) {
-                if (errBox) { errBox.textContent = err.message; errBox.hidden = false; }
-            }
-        });
-    });
-
-    $("logoutBtn")?.addEventListener("click", async () => {
-        await getJSON("/api/auth/logout", { method: "POST" }).catch(() => {});
-        renderAuthUser(null);
-        showToast("Signed out", "info");
-    });
 
     $("renameDatasetBtn")?.addEventListener("click", async () => {
         if (!activeDatasetId || activeDatasetId === "default") return;
@@ -1207,7 +1454,6 @@ async function setupAuthAndCrud() {
             showToast(`Renamed dataset to "${res.label}"`, "ok");
         } catch (err) {
             showToast(err.message, "warn");
-            if (err.message.toLowerCase().includes("authentication")) openModal();
         }
     });
 
@@ -1227,7 +1473,6 @@ async function setupAuthAndCrud() {
             showToast("Uploaded dataset deleted", "ok");
         } catch (err) {
             showToast(err.message, "warn");
-            if (err.message.toLowerCase().includes("authentication")) openModal();
         }
     });
 }
@@ -1235,11 +1480,12 @@ async function setupAuthAndCrud() {
 /* ---------- Start ---------- */
 async function init() {
     $("noUK").addEventListener("change", drawCountries);
-    $("sidebarToggle")?.addEventListener("click", () => $("appSidebar")?.classList.toggle("open"));
+    $("printReportBtn")?.addEventListener("click", () => window.print());
+    setupTelescopeRail();
     setupCustomerDrawer();
     setupThemeToggle();
     setupDatasetSwitcher();
-    setupAuthAndCrud();
+    setupDatasetCrud();
     updateDatasetCrudButtons();
     setupPresets();
     loadDbStatus();
@@ -1274,10 +1520,15 @@ function renderInsightsStrip(ins) {
     const strip = $("insightsStrip");
     if (!strip || !ins || !Array.isArray(ins.insights) || !ins.insights.length) return;
     strip.replaceChildren();
-    ins.insights.forEach((text) => {
+    ins.insights.forEach((text, i) => {
         const div = document.createElement("div");
         div.className = "insight-chip";
-        div.textContent = text;
+        const tag = document.createElement("span");
+        tag.className = "insight-chip-tag";
+        tag.textContent = `✦ Insight 0${i + 1}`;
+        const body = document.createElement("span");
+        body.textContent = text;
+        div.append(tag, body);
         strip.appendChild(div);
     });
     strip.hidden = false;

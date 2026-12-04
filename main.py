@@ -27,6 +27,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from analysis import LINE_FEATURES
@@ -169,14 +170,21 @@ class LoggingMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         logger.info(f"{request.method} {request.url.path}")
         response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         return response
 
+
+_ALLOWED_ORIGINS = [
+    o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()
+] or ["*"]
 
 app.add_middleware(LoggingMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_ALLOWED_ORIGINS,
+    allow_credentials="*" not in _ALLOWED_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -315,6 +323,15 @@ async def home(request: Request):
 @app.get("/health", summary="Health check")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/health/ready", summary="Readiness check")
+async def health_ready():
+    return {
+        "status": "ok",
+        "models_loaded": getattr(app.state, "cancel_pipeline", None) is not None,
+        "flagged_rows": len(getattr(app.state, "flagged", [])),
+    }
 
 
 @app.get("/api/db/status", summary="Database status and table counts")
@@ -1050,12 +1067,12 @@ def _normalize_uploaded_df(raw_df: pd.DataFrame) -> pd.DataFrame:
     if "CustomerID" not in df.columns:
         df["CustomerID"] = ""
     if "Country" not in df.columns:
-        df["Country"] = "United Kingdom"
+        df["Country"] = "Unspecified"
 
     df["InvoiceNo"] = df["InvoiceNo"].astype(str).str.strip()
     df["StockCode"] = df["StockCode"].astype(str).str.strip()
     df["Description"] = df["Description"].fillna("Unknown Product").astype(str).str.strip()
-    df["Country"] = df["Country"].fillna("United Kingdom").astype(str).str.strip()
+    df["Country"] = df["Country"].fillna("Unspecified").astype(str).str.strip()
     df["Quantity"] = pd.to_numeric(df["Quantity"], errors="coerce")
     df["UnitPrice"] = pd.to_numeric(df["UnitPrice"], errors="coerce")
     df = df.dropna(subset=["Quantity", "UnitPrice"]).copy()
@@ -1078,17 +1095,25 @@ async def analyze_uploaded_file(request: Request, file: UploadFile = File(...)):
         raise HTTPException(status_code=403, detail=f"Role '{user.get('role')}' is not authorized to upload datasets.")
     filename = file.filename or "uploaded_data.csv"
     ext = Path(filename).suffix.lower()
+    max_bytes = int(os.getenv("MAX_UPLOAD_MB", "25")) * 1024 * 1024
     raw_bytes = await file.read()
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if len(raw_bytes) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"File exceeds the {max_bytes // (1024 * 1024)} MB upload limit.",
+        )
+
+    def _parse_upload():
+        if ext == ".csv":
+            return pd.read_csv(io.BytesIO(raw_bytes), dtype={"InvoiceNo": str, "StockCode": str})
+        if ext in {".xlsx", ".xls"}:
+            return pd.read_excel(io.BytesIO(raw_bytes), dtype={"InvoiceNo": str, "StockCode": str})
+        raise HTTPException(status_code=400, detail="Unsupported file type. Please upload a .csv or .xlsx file.")
 
     try:
-        if ext == ".csv":
-            raw_df = pd.read_csv(io.BytesIO(raw_bytes), dtype={"InvoiceNo": str, "StockCode": str})
-        elif ext in {".xlsx", ".xls"}:
-            raw_df = pd.read_excel(io.BytesIO(raw_bytes), dtype={"InvoiceNo": str, "StockCode": str})
-        else:
-            raise HTTPException(status_code=400, detail="Unsupported file type. Please upload a .csv or .xlsx file.")
+        raw_df = await run_in_threadpool(_parse_upload)
     except HTTPException:
         raise
     except Exception as exc:

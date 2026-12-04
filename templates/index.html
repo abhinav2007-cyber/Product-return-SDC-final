@@ -3,70 +3,64 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Returns &amp; Cancellations - Retail Pattern Analysis</title>
+    <title>ReturnGuard · Returns &amp; Cancellations Intelligence</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css?v=20261204c">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="/static/style.css?v=20261205a">
+    <script src="/static/vendor/chart.umd.min.js"></script>
 </head>
 <body>
 <div class="app-shell">
-    <aside class="sidebar" id="appSidebar" aria-label="Primary navigation">
-        <div class="sidebar-brand">
-            <div class="brand-logo" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-            </div>
-            <div>
-                <span class="pill pill-accent">SDC-I ML</span>
-                <h1>ReturnGuard</h1>
-            </div>
-        </div>
-
-        <nav class="nav-tabs" aria-label="Stakeholder views">
-            <a href="#overview" class="nav-tab active">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-                <span>Overview</span>
-            </a>
-            <a href="#merchandising" class="nav-tab">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
-                <span>Products</span>
-            </a>
-            <a href="#customers" class="nav-tab">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                <span>Customers</span>
-            </a>
-            <a href="#finance" class="nav-tab">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                <span>Finance &amp; Risk</span>
-            </a>
-            <a href="#method" class="nav-tab">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/><path d="M16 15.5v.01"/><path d="M12 12v.01"/><path d="M11 17v.01"/><path d="M7 14v.01"/></svg>
-                <span>Method &amp; Predictor</span>
-            </a>
-            <a href="#upload" class="nav-tab nav-tab-cta">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-                <span>Analyze Your Data</span>
-            </a>
-            <a href="#admin" class="nav-tab" id="navAdminTab" hidden>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                <span>Admin Users</span>
-            </a>
-        </nav>
-
-        <div class="sidebar-footer">
-            <div class="sidebar-stack-label">ML Pipeline Stack</div>
-            <p class="sidebar-stack-text">Random Forest · Logistic · K-Means · Isolation Forest</p>
-        </div>
-    </aside>
-
     <div class="main-col">
         <header class="topbar">
-            <div class="topbar-left">
-                <button type="button" id="sidebarToggle" class="icon-btn mobile-only" aria-label="Toggle navigation">☰</button>
-                <div>
-                    <h2 id="viewTitle" class="topbar-title">Product Return &amp; Cancellation Analysis</h2>
-                    <p class="period" id="period">Loading dataset...</p>
+            <div class="topbar-nav-row">
+                <div class="metallic-rail telescope-rail expanded" id="telescopeNav" aria-label="Primary navigation">
+                    <button type="button" id="telescopeToggle" class="telescope-trigger" aria-expanded="true" aria-label="Toggle navigation rail">
+                        <span class="brand-logo" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                        </span>
+                        <span class="telescope-brand-text">
+                            <span class="telescope-brand-name">ReturnGuard</span>
+                            <span class="telescope-active-chip" id="telescopeActiveLabel">Overview</span>
+                        </span>
+                        <span class="telescope-chevron" aria-hidden="true">‹</span>
+                    </button>
+
+                    <nav class="nav-tabs telescope-items" aria-label="Stakeholder views">
+                        <div class="metallic-pill-h" aria-hidden="true"></div>
+                        <a href="#overview" class="nav-tab active">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                            <span>Overview</span>
+                        </a>
+                        <a href="#merchandising" class="nav-tab">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                            <span>Products</span>
+                        </a>
+                        <a href="#customers" class="nav-tab">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                            <span>Customers</span>
+                        </a>
+                        <a href="#finance" class="nav-tab">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                            <span>Finance &amp; Risk</span>
+                        </a>
+                        <a href="#method" class="nav-tab">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12M2 12h3m14 0h3M4.93 19.07l2.12-2.12m9.9-9.9 2.12-2.12"/></svg>
+                            <span>Risk Predictor</span>
+                        </a>
+                        <a href="#upload" class="nav-tab nav-tab-cta">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                            <span>Analyze Data</span>
+                        </a>
+                    </nav>
+                </div>
+
+                <div class="topbar-left">
+                    <div>
+                        <h2 id="viewTitle" class="topbar-title">ReturnGuard Intelligence</h2>
+                        <p class="period" id="period">Loading dataset...</p>
+                    </div>
                 </div>
             </div>
             <div class="top-controls">
@@ -77,31 +71,27 @@
                     <button type="button" id="renameDatasetBtn" class="icon-btn" title="Rename uploaded dataset" hidden>✏️</button>
                     <button type="button" id="deleteDatasetBtn" class="icon-btn icon-btn-danger" title="Delete uploaded dataset (Admin)" hidden>🗑️</button>
                 </div>
+                <button type="button" id="printReportBtn" class="theme-btn" title="Print or save executive PDF">Export PDF</button>
                 <button type="button" id="themeToggle" class="theme-btn" title="Toggle light or dark theme">Dark Mode</button>
-                <span class="status-pill" id="dbStatusPill"><i class="dot"></i> API Live</span>
-                <button type="button" id="authOpenBtn" class="auth-btn">Sign In</button>
-                <div id="userBadgeWrap" class="user-badge-wrap" hidden>
-                    <span id="userRoleBadge" class="role-badge">Viewer</span>
-                    <button type="button" id="logoutBtn" class="theme-btn" title="Sign out">Sign Out</button>
-                </div>
+                <span class="status-pill" id="dbStatusPill"><i class="dot"></i> Dataset Ready</span>
             </div>
         </header>
 
-        <div id="roleBanner" class="role-banner">Public Preview (Viewer) · Sign in to switch stakeholder roles or edit records.</div>
         <div id="error" class="error" role="alert" hidden></div>
 
         <main>
             <!-- View 1: Leadership and Operations (#overview) -->
             <div id="view-overview" class="view-panel">
                 <section class="kpis" aria-label="Key figures">
-                    <div class="kpi-card kpi-teal">
+                    <div class="kpi-card kpi-teal" title="Total unique orders in the active dataset">
                         <div class="kpi-head">
                             <span>Invoices</span>
                             <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
                         </div>
                         <strong id="k-total">–</strong>
+                        <small class="kpi-sub">Total unique orders</small>
                     </div>
-                    <div class="kpi-card kpi-red">
+                    <div class="kpi-card kpi-red" title="Invoices prefixed with 'C' (formal cancellations)">
                         <div class="kpi-head">
                             <span>Cancelled invoices</span>
                             <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></span>
@@ -109,26 +99,29 @@
                         <strong id="k-cancel">–</strong>
                         <small id="k-rate"></small>
                     </div>
-                    <div class="kpi-card kpi-amber">
+                    <div class="kpi-card kpi-amber" title="Items with negative quantity (returns or stock adjustments)">
                         <div class="kpi-head">
-                            <span>Negative-quantity lines</span>
+                            <span>Returned items</span>
                             <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 15-5-5-4 4-3-3"/></svg></span>
                         </div>
                         <strong id="k-negative">–</strong>
+                        <small class="kpi-sub">Items with negative quantity</small>
                     </div>
-                    <div class="kpi-card kpi-indigo">
+                    <div class="kpi-card kpi-indigo" title="Cancellations, returns, or items priced at £0 or less">
                         <div class="kpi-head">
-                            <span>Flagged lines</span>
+                            <span>Items to review</span>
                             <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg></span>
                         </div>
                         <strong id="k-flagged">–</strong>
+                        <small class="kpi-sub">Cancellations, returns &amp; £0 items</small>
                     </div>
-                    <div class="kpi-card kpi-emerald">
+                    <div class="kpi-card kpi-emerald" title="Gross £ value of returned and cancelled line items">
                         <div class="kpi-head">
-                            <span>Value returned</span>
+                            <span>Value returned (£)</span>
                             <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
                         </div>
                         <strong id="k-value">–</strong>
+                        <small class="kpi-sub">Gross returned value</small>
                     </div>
                 </section>
 
@@ -142,31 +135,118 @@
                     </article>
                     <article class="panel">
                         <h2>Returns by country</h2>
-                        <label class="check"><input type="checkbox" id="noUK"> Hide United Kingdom to compare the rest</label>
+                        <label class="check" id="noUKWrap" hidden><input type="checkbox" id="noUK"> <span id="noUKLabel">Hide top country to compare the rest</span></label>
+                        <p class="interactive-hint" style="margin: 0 0 8px;">Click any bar to inspect country records →</p>
                         <div class="plot"><canvas id="countryChart"></canvas></div>
                     </article>
                     <article class="panel">
-                        <h2>Order &amp; Return Breakdown</h2>
-                        <p class="note" id="n-breakdown">Completed vs. cancelled invoices across the active dataset.</p>
-                        <div class="plot"><canvas id="breakdownChart"></canvas></div>
+                        <h2>Orders vs. Cancellations</h2>
+                        <p class="note" id="n-breakdown">Completed orders compared to cancelled orders.</p>
+                        <div class="plot plot-doughnut">
+                            <canvas id="breakdownChart"></canvas>
+                            <div class="doughnut-center" id="breakdownCenter" aria-hidden="true">
+                                <strong id="breakdownPct">–</strong>
+                                <span>Cancelled</span>
+                            </div>
+                        </div>
                     </article>
+                </section>
+
+                <section class="overview-shortcuts" aria-label="Explore stakeholder views">
+                    <a href="#merchandising" class="shortcut-card">
+                        <span class="shortcut-tag">Merchandising</span>
+                        <strong>Products Catalogue</strong>
+                        <p>Spot products with the highest return rates.</p>
+                    </a>
+                    <a href="#customers" class="shortcut-card">
+                        <span class="shortcut-tag">Customer Service</span>
+                        <strong>Customer Groups</strong>
+                        <p>See frequent returners and customer segments.</p>
+                    </a>
+                    <a href="#finance" class="shortcut-card">
+                        <span class="shortcut-tag">Finance &amp; Audit</span>
+                        <strong>Unusual Orders &amp; Records</strong>
+                        <p>Review unusually large orders and risky invoices.</p>
+                    </a>
+                    <a href="#method" class="shortcut-card">
+                        <span class="shortcut-tag">Risk Tool</span>
+                        <strong>Live Risk Predictor</strong>
+                        <p>Check if an order or item is likely to be returned.</p>
+                    </a>
                 </section>
             </div>
 
     <!-- View 2: Buying and Merchandising (#merchandising) -->
     <div id="view-merchandising" class="view-panel" hidden>
+        <section class="kpis kpis-4" aria-label="Merchandising summary" style="margin-bottom: 20px;">
+            <div class="kpi-card kpi-red">
+                <div class="kpi-head">
+                    <span>Most-returned product</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg></span>
+                </div>
+                <strong id="p-top-count">–</strong>
+                <small id="p-top-name" class="kpi-sub">Loading...</small>
+            </div>
+            <div class="kpi-card kpi-amber">
+                <div class="kpi-head">
+                    <span>Highest return rate</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg></span>
+                </div>
+                <strong id="p-peak-rate">–</strong>
+                <small id="p-peak-name" class="kpi-sub">Loading...</small>
+            </div>
+            <div class="kpi-card kpi-indigo">
+                <div class="kpi-head">
+                    <span>Avg return rate (Top 10)</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>
+                </div>
+                <strong id="p-avg-rate">–</strong>
+                <small class="kpi-sub">Across top 10 returned SKUs</small>
+            </div>
+            <div class="kpi-card kpi-teal">
+                <div class="kpi-head">
+                    <span>Top-10 returned items</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+                </div>
+                <strong id="p-total-neg">–</strong>
+                <small class="kpi-sub">Total returns in top 10 products</small>
+            </div>
+        </section>
+
         <section class="grid">
             <article class="panel" style="grid-column: 1 / -1;">
-                <h2>Most-returned products</h2>
-                <p class="note" id="n-products"></p>
-                <div class="plot" style="height: 380px;"><canvas id="productChart"></canvas></div>
+                <div class="table-head" style="margin-bottom: 6px;">
+                    <div>
+                        <h2>Most-returned products</h2>
+                        <p class="note" id="n-products" style="margin-bottom: 2px;"></p>
+                        <p class="interactive-hint" style="margin: 0;">Click any bar to filter that product in the table below ↓</p>
+                    </div>
+                    <div class="pred-switch" role="tablist" aria-label="Product chart metric">
+                        <button type="button" id="prodChartVolBtn" class="pred-tab active">By Return Count</button>
+                        <button type="button" id="prodChartRateBtn" class="pred-tab">By Return Rate (%)</button>
+                    </div>
+                </div>
+                <div class="plot" style="height: 360px;"><canvas id="productChart"></canvas></div>
             </article>
         </section>
         <section class="panel" style="margin-top: 20px;">
             <div class="table-head">
-                <h2>Product Return Catalogue</h2>
-                <div style="display:flex;gap:8px;align-items:center;">
-                    <input type="search" id="productSearch" placeholder="Search product description..." style="max-width: 240px;">
+                <div>
+                    <h2>Product Return Catalogue</h2>
+                    <p class="note" style="margin-bottom: 0;">Search or filter products by return risk to spot quality issues.</p>
+                </div>
+                <div class="prod-toolbar">
+                    <div class="pred-switch" role="group" aria-label="Filter products by risk">
+                        <button type="button" class="pred-tab prod-risk-filter active" data-minrate="0">All</button>
+                        <button type="button" class="pred-tab prod-risk-filter" data-minrate="0.4">High ≥40%</button>
+                        <button type="button" class="pred-tab prod-risk-filter" data-minrate="0.25">Elevated ≥25%</button>
+                    </div>
+                    <select id="productLimit" class="dataset-select" aria-label="Rows to display" style="max-width: 110px;">
+                        <option value="10" selected>Top 10</option>
+                        <option value="25">Top 25</option>
+                        <option value="50">Top 50</option>
+                    </select>
+                    <input type="search" id="productSearch" placeholder="Search product description..." style="max-width: 220px;">
                     <a id="productExportLink" class="button" href="/api/products.csv">Download CSV</a>
                 </div>
             </div>
@@ -174,12 +254,12 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>Description</th>
-                            <th class="num">Total Lines</th>
-                            <th class="num">Total Qty</th>
-                            <th class="num">Negative Lines</th>
+                            <th>Product Description</th>
+                            <th class="num">Total Orders</th>
+                            <th class="num">Net Units</th>
+                            <th class="num">Returned Lines</th>
                             <th class="num">Return Rate</th>
-                            <th>Insight</th>
+                            <th>Risk &amp; Action</th>
                         </tr>
                     </thead>
                     <tbody id="productTableBody"></tbody>
@@ -190,29 +270,83 @@
 
     <!-- View 3: Customer Service and CRM (#customers) -->
     <div id="view-customers" class="view-panel" hidden>
+        <section class="kpis kpis-4" aria-label="Customer summary" style="margin-bottom: 20px;">
+            <div class="kpi-card kpi-red">
+                <div class="kpi-head">
+                    <span>Top returning customer</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>
+                </div>
+                <strong id="c-top-count">–</strong>
+                <small id="c-top-id" class="kpi-sub">Loading...</small>
+            </div>
+            <div class="kpi-card kpi-teal">
+                <div class="kpi-head">
+                    <span>Customers analyzed</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+                </div>
+                <strong id="c-total-cust">–</strong>
+                <small class="kpi-sub">Active customer profiles</small>
+            </div>
+            <div class="kpi-card kpi-amber">
+                <div class="kpi-head">
+                    <span>Highest-risk group</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg></span>
+                </div>
+                <strong id="c-risk-share">–</strong>
+                <small id="c-risk-seg" class="kpi-sub">Share of returned value</small>
+            </div>
+            <div class="kpi-card kpi-indigo">
+                <div class="kpi-head">
+                    <span>Group clarity score</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg></span>
+                </div>
+                <strong id="c-silhouette">–</strong>
+                <small id="c-sil-label" class="kpi-sub">How distinct customer groups are</small>
+            </div>
+        </section>
+
         <section class="grid">
             <article class="panel">
-                <h2>Customers with most returns</h2>
-                <p class="note" id="n-customers"></p>
+                <div class="table-head" style="margin-bottom: 6px;">
+                    <div>
+                        <h2>Customers with most returns</h2>
+                        <p class="note" id="n-customers" style="margin-bottom: 2px;"></p>
+                        <p class="interactive-hint" style="margin: 0;">Click any bar or search a Customer ID to open their profile →</p>
+                    </div>
+                    <div class="pred-switch" role="tablist" aria-label="Customer chart metric">
+                        <button type="button" id="custChartVolBtn" class="pred-tab active">By Lines</button>
+                        <button type="button" id="custChartRateBtn" class="pred-tab">By Rate (%)</button>
+                    </div>
+                </div>
+                <form id="customerLookupForm" class="cust-lookup-form">
+                    <input type="text" id="customerLookupInput" placeholder="Lookup Customer ID (e.g. 14911)..." aria-label="Lookup Customer ID">
+                    <button type="submit" class="button">Inspect Profile</button>
+                </form>
                 <div class="plot"><canvas id="customerChart"></canvas></div>
             </article>
             <article class="panel">
-                <h2>Customer segments</h2>
+                <h2>Customer Groups</h2>
                 <p class="note" id="n-seg"></p>
                 <div class="plot"><canvas id="segmentChart"></canvas></div>
             </article>
         </section>
         <section class="panel" style="margin-top: 20px;">
-            <h2>Cluster Profiles</h2>
+            <div class="table-head">
+                <div>
+                    <h2>Customer Group Summary &amp; Next Steps</h2>
+                    <p class="note" style="margin-bottom: 0;">Colors match the chart above, with suggested actions for each customer group.</p>
+                </div>
+            </div>
             <div class="table-wrap">
                 <table>
                     <thead>
                         <tr>
-                            <th>Segment</th>
+                            <th>Group</th>
                             <th class="num">Customers</th>
-                            <th class="num">Median invoices</th>
+                            <th class="num">Typical orders</th>
                             <th class="num">Return rate</th>
-                            <th class="num">Share of returned value</th>
+                            <th class="num">Share of all returns</th>
+                            <th>Suggested Action</th>
                         </tr>
                     </thead>
                     <tbody id="segTable"></tbody>
@@ -223,9 +357,45 @@
 
     <!-- View 4: Finance, Fraud and Audit (#finance) -->
     <div id="view-finance" class="view-panel" hidden>
+        <section class="kpis kpis-4" aria-label="Finance and audit summary" style="margin-bottom: 20px;">
+            <div class="kpi-card kpi-red">
+                <div class="kpi-head">
+                    <span>Unusual invoices</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg></span>
+                </div>
+                <strong id="f-anom-count">–</strong>
+                <small id="f-anom-pct" class="kpi-sub">Flagged as unusually large</small>
+            </div>
+            <div class="kpi-card kpi-amber">
+                <div class="kpi-head">
+                    <span>Largest unusual order (£)</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+                </div>
+                <strong id="f-top-val">–</strong>
+                <small id="f-top-inv" class="kpi-sub">Single highest invoice</small>
+            </div>
+            <div class="kpi-card kpi-indigo">
+                <div class="kpi-head">
+                    <span>Top-10 unusual value</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>
+                </div>
+                <strong id="f-exposure">–</strong>
+                <small class="kpi-sub">Combined value of top 10</small>
+            </div>
+            <div class="kpi-card kpi-teal">
+                <div class="kpi-head">
+                    <span>Records to review</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+                </div>
+                <strong id="f-records-total">–</strong>
+                <small class="kpi-sub">Matching current filters</small>
+            </div>
+        </section>
+
         <section class="panel">
-            <h2>Unusually large invoices (Isolation Forest)</h2>
+            <h2>Unusually large invoices</h2>
             <p class="note" id="n-anom"></p>
+            <p class="interactive-hint">Click any Invoice number to view its items in Records below ↓</p>
             <div class="table-wrap">
                 <table>
                     <thead>
@@ -242,10 +412,22 @@
             </div>
         </section>
 
-        <section class="panel" style="margin-top: 20px;">
+        <section class="panel" style="margin-top: 20px;" id="recordsPanel">
             <div class="table-head">
-                <h2>Records to investigate</h2>
-                <a id="exportLink" class="button" href="/api/records.csv">Download CSV</a>
+                <div>
+                    <h2>Records to investigate</h2>
+                    <p class="note" style="margin-bottom: 0;">Filter flagged transactions by country, reason, or month and export to CSV.</p>
+                </div>
+                <div class="prod-toolbar">
+                    <div class="pred-switch" role="group" aria-label="Quick reason filter">
+                        <button type="button" class="pred-tab fin-reason-pill active" data-reason="">All</button>
+                        <button type="button" class="pred-tab fin-reason-pill" data-reason="Cancellation invoice">Cancellations</button>
+                        <button type="button" class="pred-tab fin-reason-pill" data-reason="Negative quantity">Negative Qty</button>
+                        <button type="button" class="pred-tab fin-reason-pill" data-reason="Zero or negative price">Zero/Neg Price</button>
+                    </div>
+                    <button type="button" id="resetFinanceFilters" class="button">Reset</button>
+                    <a id="exportLink" class="button" href="/api/records.csv">Download CSV</a>
+                </div>
             </div>
             <div class="filters">
                 <input type="search" id="search" placeholder="Search invoice, product, customer or country" aria-label="Search records">
@@ -271,15 +453,14 @@
                 <table>
                     <thead>
                         <tr>
-                            <th data-sort="InvoiceNo">Invoice</th>
-                            <th data-sort="InvoiceDate">Date</th>
-                            <th data-sort="Description">Product</th>
-                            <th data-sort="Quantity" class="num">Qty</th>
-                            <th data-sort="UnitPrice" class="num">Unit price</th>
-                            <th data-sort="Country">Country</th>
+                            <th data-sort="InvoiceNo">Invoice <span class="sort-hint" aria-hidden="true">↕</span></th>
+                            <th data-sort="InvoiceDate">Date <span class="sort-hint" aria-hidden="true">↕</span></th>
+                            <th data-sort="Description">Product <span class="sort-hint" aria-hidden="true">↕</span></th>
+                            <th data-sort="Quantity" class="num">Qty <span class="sort-hint" aria-hidden="true">↕</span></th>
+                            <th data-sort="UnitPrice" class="num">Unit price <span class="sort-hint" aria-hidden="true">↕</span></th>
+                            <th data-sort="Country">Country <span class="sort-hint" aria-hidden="true">↕</span></th>
                             <th>Reason</th>
                             <th class="num">Cancel Risk</th>
-                            <th>Review</th>
                         </tr>
                     </thead>
                     <tbody id="records"></tbody>
@@ -297,32 +478,52 @@
 
     <!-- View 5: Course Reviewers and Methodology (#method) -->
     <div id="view-method" class="view-panel" hidden>
-        <section class="panel" id="lineModel">
-            <h2>Will a sold item come back? (Defensible Target)</h2>
-            <p class="note" id="lm-label"></p>
-            <div class="lm">
-                <div>
-                    <dl class="facts" id="lm-facts"></dl>
-                    <p class="note" id="lm-caveat"></p>
+        <section class="kpis kpis-4" aria-label="ML model performance" style="margin-bottom: 20px;">
+            <div class="kpi-card kpi-teal">
+                <div class="kpi-head">
+                    <span>Active prediction model</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12M2 12h3m14 0h3"/></svg></span>
                 </div>
-                <div>
-                    <h3>What drives the prediction</h3>
-                    <div class="plot short"><canvas id="importanceChart"></canvas></div>
+                <strong id="m-best-name">–</strong>
+                <small class="kpi-sub">Best accuracy on test data</small>
+            </div>
+            <div class="kpi-card kpi-emerald">
+                <div class="kpi-head">
+                    <span>Model accuracy (PR-AUC)</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>
                 </div>
+                <strong id="m-best-auc">–</strong>
+                <small class="kpi-sub">Higher means better at spotting returns</small>
+            </div>
+            <div class="kpi-card kpi-amber">
+                <div class="kpi-head">
+                    <span>Alert cutoff</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20"/><path d="M2 12h20"/></svg></span>
+                </div>
+                <strong id="m-threshold">–</strong>
+                <small class="kpi-sub">Orders above this get flagged</small>
+            </div>
+            <div class="kpi-card kpi-indigo">
+                <div class="kpi-head">
+                    <span>60-day item accuracy</span>
+                    <span class="kpi-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg></span>
+                </div>
+                <strong id="m-line-auc">–</strong>
+                <small id="m-line-lift" class="kpi-sub">Predicts returns within 60 days</small>
             </div>
         </section>
 
-        <section class="panel predictor" style="margin-top: 20px;">
+        <section class="panel predictor">
             <div>
                 <div class="table-head" style="margin-bottom:8px;">
-                    <h2 id="predictorHeading">Classify an invoice</h2>
+                    <h2 id="predictorHeading">Check an order</h2>
                     <div class="pred-switch" role="tablist" aria-label="Predictor mode">
-                        <button type="button" id="tabInvoicePred" class="pred-tab active">Invoice Risk</button>
-                        <button type="button" id="tabLinePred" class="pred-tab">60-Day Line Return</button>
+                        <button type="button" id="tabInvoicePred" class="pred-tab active">Order Risk</button>
+                        <button type="button" id="tabLinePred" class="pred-tab">60-Day Item Return</button>
                     </div>
                 </div>
                 <div id="invoicePredWrap">
-                    <p class="note">Baseline model: does an invoice with these details look like a cancellation? It describes the invoice; it does not predict the future.</p>
+                    <p class="note">Enter order details below to check if it looks like a cancellation.</p>
                     <div class="preset-bar" id="presetBar">
                         <span class="preset-label">Quick scenarios:</span>
                         <button type="button" class="preset-btn" data-preset="normal">Normal Order</button>
@@ -342,7 +543,13 @@
                     </form>
                 </div>
                 <div id="linePredWrap" hidden>
-                    <p class="note">Defensible target: predicts whether a sold product line will be returned by the same customer within 60 days.</p>
+                    <p class="note">Enter item details below to predict if a customer will return it within 60 days.</p>
+                    <div class="preset-bar" id="linePresetBar">
+                        <span class="preset-label">Quick scenarios:</span>
+                        <button type="button" class="preset-btn line-preset-btn" data-linepreset="staple">Low-Risk Staple</button>
+                        <button type="button" class="preset-btn line-preset-btn" data-linepreset="wholesale">High-Qty Wholesale</button>
+                        <button type="button" class="preset-btn line-preset-btn" data-linepreset="returner">Known Returner</button>
+                    </div>
                     <form id="linePredictForm" novalidate>
                         <label>Stock code<input name="stock_code" type="text" value="85123A"></label>
                         <label>Quantity<input name="quantity" type="number" min="1" value="6"></label>
@@ -356,24 +563,41 @@
                     </form>
                 </div>
             </div>
-            <div class="result" id="result" aria-live="polite">
-                <p class="empty">Results appear here.</p>
+            <div class="predictor-side">
+                <div class="result" id="result" aria-live="polite">
+                    <div class="empty-state">
+                        <div class="empty-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+                        </div>
+                        <p class="empty"><strong>Ready to score</strong><br>Pick a quick scenario or enter invoice details, then click <em>Estimate risk</em> to see the probability gauge.</p>
+                    </div>
+                </div>
+                <div class="model" id="model"></div>
             </div>
-            <div class="model" id="model"></div>
         </section>
 
-        <section class="panel" style="margin-top: 20px;">
-            <h2>How the data was cleaned</h2>
-            <dl class="facts" id="cleaning" style="margin-top: 12px;"></dl>
+        <section class="panel" id="lineModel" style="margin-top: 20px;">
+            <h2>How well does the 60-day item predictor work?</h2>
+            <p class="note" id="lm-label"></p>
+            <div class="lm">
+                <div>
+                    <dl class="facts" id="lm-facts"></dl>
+                    <p class="note" id="lm-caveat"></p>
+                </div>
+                <div>
+                    <h3>What matters most in the prediction</h3>
+                    <div class="plot short"><canvas id="importanceChart"></canvas></div>
+                </div>
+            </div>
         </section>
 
         <!-- Feature 5: ML Model Comparison -->
         <section class="panel" style="margin-top: 20px;" id="modelComparison">
-            <h2>Model Selection: Why Random Forest?</h2>
+            <h2>How We Chose the Best Model</h2>
             <p class="note" id="mc-why"></p>
             <div class="grid" style="margin-top:16px;">
                 <div>
-                    <h3 style="font-size:.95rem;font-weight:600;margin-bottom:8px;">CV PR AUC by candidate model</h3>
+                    <h3 style="font-size:.95rem;font-weight:600;margin-bottom:8px;">Accuracy score by model</h3>
                     <div class="plot short"><canvas id="modelCompChart"></canvas></div>
                 </div>
                 <div>
@@ -383,22 +607,28 @@
                             <thead>
                                 <tr>
                                     <th>Model</th>
-                                    <th class="num">CV PR AUC</th>
+                                    <th class="num">Accuracy (PR-AUC)</th>
                                     <th>Selected</th>
                                 </tr>
                             </thead>
                             <tbody id="modelCompTable"></tbody>
                         </table>
                     </div>
-                    <p class="note" style="margin-top:12px;">PR AUC = area under the Precision-Recall curve, averaged over 5 cross-validation folds on the training set. Higher is better for imbalanced datasets.</p>
+                    <p class="note" style="margin-top:12px;">Higher accuracy means the model is better at catching rare cancellations without raising too many false alarms.</p>
                 </div>
             </div>
         </section>
 
+        <section class="panel" style="margin-top: 20px;">
+            <h2>Data Cleanup Summary</h2>
+            <p class="note">What was cleaned out before running the analysis.</p>
+            <dl class="facts facts-grid" id="cleaning" style="margin-top: 12px;"></dl>
+        </section>
+
         <section class="panel" style="margin-top: 20px;" id="recentPredictionsWrap">
             <div class="table-head">
-                <h2>Recent Live Predictions (MySQL Audit Log)</h2>
-                <span class="note" style="margin:0;">Latest scored requests</span>
+                <h2>Recent Risk Checks</h2>
+                <span class="note" style="margin:0;">Latest checks from this session</span>
             </div>
             <div class="table-wrap" style="margin-top:10px;">
                 <table>
@@ -409,11 +639,10 @@
                             <th class="num">Probability</th>
                             <th>Risk</th>
                             <th>Flagged</th>
-                            <th class="num">Action</th>
                         </tr>
                     </thead>
                     <tbody id="recentPredictionsBody">
-                        <tr class="empty-row"><td colspan="6">Submit a prediction above to see live logged results.</td></tr>
+                        <tr class="empty-row"><td colspan="5">Submit a prediction above to see live logged results.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -426,19 +655,26 @@
             <div class="table-head">
                 <div>
                     <h2>Upload &amp; Analyze Your Sales File</h2>
-                    <p class="note" style="margin-bottom:0;">Drop any <code>.csv</code> or <code>.xlsx</code> transaction file (with <code>InvoiceNo</code>, <code>Quantity</code>, <code>UnitPrice</code>, <code>InvoiceDate</code>) to score cancellation risk and generate downloadable reports.</p>
+                    <p class="note" style="margin-bottom:0;">Upload any <code>.csv</code> or <code>.xlsx</code> sales file (containing <code>InvoiceNo</code>, <code>Quantity</code>, <code>UnitPrice</code>, <code>InvoiceDate</code>) to check return risk and download reports.</p>
                 </div>
                 <a class="button" href="/api/sample-template.csv">Download Sample CSV</a>
             </div>
 
             <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="Drop CSV or Excel file here or click to browse">
                 <input type="file" id="uploadFileInput" accept=".csv,.xlsx,.xls" hidden>
+                <div class="dropzone-icon" aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                </div>
                 <p id="dropZoneText"><strong>Drag &amp; drop your CSV or Excel file here</strong>, or <span class="cust-link">browse from your computer</span></p>
+                <div class="dropzone-meta">
+                    <span class="pill">CSV · XLSX · XLS</span>
+                    <span class="pill">Columns: InvoiceNo · Quantity · UnitPrice · InvoiceDate</span>
+                </div>
                 <small id="uploadFileName" style="color:var(--muted);"></small>
             </div>
 
             <div class="upload-actions">
-                <button type="button" id="analyzeBtn" class="primary-btn" disabled>Analyze with ML Model</button>
+                <button type="button" id="analyzeBtn" class="primary-btn" disabled>Run Risk Analysis</button>
                 <button type="button" id="sampleCsvBtn" class="button">Try Sample CSV</button>
                 <span id="uploadStatus" class="note" style="margin:0;"></span>
             </div>
@@ -461,11 +697,28 @@
             </section>
 
             <section class="kpis" aria-label="Uploaded dataset summary">
-                <div><span>Rows analyzed</span><strong id="u-rows">–</strong></div>
-                <div><span>Invoices scored</span><strong id="u-invoices">–</strong></div>
-                <div><span>High-risk invoices</span><strong id="u-highrisk">–</strong><small id="u-medrisk"></small></div>
-                <div><span>Flagged line items</span><strong id="u-flagged">–</strong></div>
-                <div><span>Return / cancel value</span><strong id="u-value">–</strong><small id="u-net"></small></div>
+                <div class="kpi-card kpi-teal">
+                    <div class="kpi-head"><span>Rows analyzed</span></div>
+                    <strong id="u-rows">–</strong>
+                </div>
+                <div class="kpi-card kpi-indigo">
+                    <div class="kpi-head"><span>Invoices scored</span></div>
+                    <strong id="u-invoices">–</strong>
+                </div>
+                <div class="kpi-card kpi-red">
+                    <div class="kpi-head"><span>High-risk invoices</span></div>
+                    <strong id="u-highrisk">–</strong>
+                    <small id="u-medrisk"></small>
+                </div>
+                <div class="kpi-card kpi-amber">
+                    <div class="kpi-head"><span>Flagged line items</span></div>
+                    <strong id="u-flagged">–</strong>
+                </div>
+                <div class="kpi-card kpi-emerald">
+                    <div class="kpi-head"><span>Return / cancel value</span></div>
+                    <strong id="u-value">–</strong>
+                    <small id="u-net"></small>
+                </div>
             </section>
 
             <section class="grid">
@@ -480,7 +733,7 @@
             </section>
 
             <section class="panel">
-                <h2>Top 50 Invoices by ML Cancellation Risk</h2>
+                <h2>Top 50 Highest-Risk Invoices</h2>
                 <div class="table-wrap">
                     <table>
                         <thead>
@@ -501,34 +754,6 @@
                 </div>
             </section>
         </div>
-    </div>
-
-    <!-- View 7: Admin User & Role Management (#admin) -->
-    <div id="view-admin" class="view-panel" hidden>
-        <section class="panel">
-            <div class="table-head">
-                <div>
-                    <h2>Stakeholder User &amp; Role Management</h2>
-                    <p class="note" style="margin-bottom:0;">Manage MySQL user accounts and assign stakeholder permissions (Admin only).</p>
-                </div>
-            </div>
-            <div class="table-wrap" style="margin-top:14px;">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Username</th>
-                            <th>Email</th>
-                            <th>Stakeholder Role</th>
-                            <th>Created</th>
-                        </tr>
-                    </thead>
-                    <tbody id="adminUsersBody">
-                        <tr class="empty-row"><td colspan="5">Loading users...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
     </div>
 </main>
 
@@ -587,60 +812,13 @@
 </div>
 
 <footer class="site-footer">
-    <span>Product Return &amp; Cancellation Pattern Analysis-III · UCI Online Retail Dataset</span>
+    <span>ReturnGuard AI · Enterprise Return &amp; Cancellation Intelligence</span>
     <a href="/docs" target="_blank" rel="noopener">OpenAPI / Swagger Docs ↗</a>
 </footer>
     </div><!-- .main-col -->
 </div><!-- .app-shell -->
 <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-<!-- Auth Modal (Sign In / Register / Stakeholder Demo Roles) -->
-<div id="authBackdrop" class="drawer-backdrop" hidden></div>
-<div id="authModal" class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" hidden>
-    <div class="auth-card">
-        <div class="drawer-head">
-            <div>
-                <h2 id="authModalTitle">Stakeholder Sign In</h2>
-                <p class="note" style="margin:2px 0 0;">Authenticate with MySQL users &amp; role-based access control</p>
-            </div>
-            <button type="button" id="authCloseBtn" class="theme-btn" aria-label="Close sign in dialog">✕</button>
-        </div>
-        <div class="pred-switch" style="margin:12px 0;">
-            <button type="button" id="tabSignIn" class="pred-tab active">Sign In</button>
-            <button type="button" id="tabRegister" class="pred-tab">Register</button>
-        </div>
-        <form id="loginForm" class="auth-form">
-            <label>Username or Email<input name="username" type="text" required placeholder="e.g. admin_ops"></label>
-            <label>Password<input name="password" type="password" required placeholder="••••••••"></label>
-            <button type="submit" class="primary-btn">Sign In</button>
-        </form>
-        <form id="registerForm" class="auth-form" hidden>
-            <label>Username<input name="username" type="text" required minlength="3" placeholder="e.g. analyst1"></label>
-            <label>Email<input name="email" type="email" required placeholder="analyst@company.com"></label>
-            <label>Password<input name="password" type="password" required minlength="6" placeholder="Min 6 characters"></label>
-            <label>Stakeholder Role
-                <select name="role">
-                    <option value="Admin">Admin (Full CRUD + Delete)</option>
-                    <option value="Finance">Finance (Review Records + Logs)</option>
-                    <option value="Merchandising">Merchandising (Rename Datasets)</option>
-                    <option value="Viewer">Viewer (Read-Only)</option>
-                </select>
-            </label>
-            <button type="submit" class="primary-btn">Create Account</button>
-        </form>
-        <div class="demo-roles">
-            <span class="preset-label">1-Click Demo Stakeholder Login:</span>
-            <div class="demo-role-btns">
-                <button type="button" class="preset-btn demo-login-btn" data-user="admin_ops" data-pass="Admin@123">Admin</button>
-                <button type="button" class="preset-btn demo-login-btn" data-user="finance_lead" data-pass="Finance@123">Finance</button>
-                <button type="button" class="preset-btn demo-login-btn" data-user="merch_buyer" data-pass="Merch@123">Merchandising</button>
-                <button type="button" class="preset-btn demo-login-btn" data-user="reviewer" data-pass="Viewer@123">Viewer</button>
-            </div>
-        </div>
-        <p id="authError" class="note" style="color:var(--warn);margin-top:8px;" hidden></p>
-    </div>
-</div>
-
-<script src="/static/script.js?v=20261204c"></script>
+<script src="/static/script.js?v=20261205b"></script>
 </body>
 </html>
