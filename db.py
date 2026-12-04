@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import os
+import secrets
 from datetime import datetime
 from typing import Optional
 
@@ -153,6 +156,29 @@ class PredictionLogRow(Base):
     )
 
 
+class UserRow(Base):
+    __tablename__ = "users"
+
+    id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    username = Column(String(64), nullable=False, unique=True)
+    email = Column(String(120), nullable=False, unique=True)
+    password_hash = Column(String(255), nullable=False)
+    role = Column(String(32), nullable=False, default="Viewer")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class RecordReviewRow(Base):
+    __tablename__ = "record_reviews"
+
+    id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    dataset_id = Column(String(64), nullable=False, index=True)
+    invoice_no = Column(String(64), nullable=False)
+    stock_code = Column(String(64), default="")
+    status = Column(String(32), nullable=False, default="Pending")
+    updated_by = Column(String(64), default="")
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
 engine: Optional[Engine] = None
 SessionLocal: Optional[sessionmaker] = None
 
@@ -187,8 +213,47 @@ def init_engine(url: Optional[str] = None) -> Optional[Engine]:
             return None
 
     Base.metadata.create_all(bind=engine)
+    seed_demo_users()
     logger.info("Database initialized successfully.")
     return engine
+
+
+def hash_password(password: str, salt: Optional[str] = None) -> str:
+    salt = salt or secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+    return f"{salt}${dk.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        salt, expected = stored_hash.split("$", 1)
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+        return hmac.compare_digest(dk.hex(), expected)
+    except Exception:
+        return False
+
+
+def seed_demo_users() -> None:
+    """Ensure default stakeholder demo accounts exist in the users table."""
+    sess = get_session()
+    if sess is None:
+        return
+    demos = [
+        ("admin_ops", "admin@returnguard.local", "Admin@123", "Admin"),
+        ("finance_lead", "finance@returnguard.local", "Finance@123", "Finance"),
+        ("merch_buyer", "merch@returnguard.local", "Merch@123", "Merchandising"),
+        ("reviewer", "viewer@returnguard.local", "Viewer@123", "Viewer"),
+    ]
+    try:
+        for uname, email, pwd, role in demos:
+            if not sess.query(UserRow).filter(UserRow.username == uname).first():
+                sess.add(UserRow(username=uname, email=email, password_hash=hash_password(pwd), role=role))
+        sess.commit()
+    except Exception as exc:
+        logger.warning("Could not seed demo users: %s", exc)
+        sess.rollback()
+    finally:
+        sess.close()
 
 
 def get_session():
@@ -330,7 +395,7 @@ def get_db_status() -> dict:
     tables = {}
     try:
         with engine.connect() as conn:
-            for tbl in ["datasets", "invoices", "flagged_records", "product_summaries", "customer_segments", "prediction_logs"]:
+            for tbl in ["datasets", "invoices", "flagged_records", "product_summaries", "customer_segments", "prediction_logs", "users", "record_reviews"]:
                 cnt = conn.execute(text(f"SELECT COUNT(*) FROM {tbl}")).scalar()
                 tables[tbl] = int(cnt or 0)
         return {"connected": True, "dialect": engine.dialect.name, "tables": tables}
@@ -365,5 +430,180 @@ def get_recent_predictions(limit: int = 5) -> list[dict]:
     except Exception as exc:
         logger.warning("Failed to fetch recent predictions: %s", exc)
         return []
+    finally:
+        sess.close()
+
+
+def create_user(username: str, email: str, password: str, role: str = "Viewer") -> dict:
+    sess = get_session()
+    if sess is None:
+        raise RuntimeError("Database is not connected")
+    try:
+        if sess.query(UserRow).filter((UserRow.username == username) | (UserRow.email == email)).first():
+            raise ValueError("Username or email already exists")
+        user = UserRow(username=username, email=email, password_hash=hash_password(password), role=role)
+        sess.add(user)
+        sess.commit()
+        sess.refresh(user)
+        return {"id": user.id, "username": user.username, "email": user.email, "role": user.role}
+    except Exception:
+        sess.rollback()
+        raise
+    finally:
+        sess.close()
+
+
+def authenticate_user(username: str, password: str) -> Optional[dict]:
+    sess = get_session()
+    if sess is None:
+        return None
+    try:
+        user = sess.query(UserRow).filter((UserRow.username == username) | (UserRow.email == username)).first()
+        if not user or not verify_password(password, user.password_hash):
+            return None
+        return {"id": user.id, "username": user.username, "email": user.email, "role": user.role}
+    finally:
+        sess.close()
+
+
+def rename_dataset_in_db(dataset_id: str, new_label: str) -> bool:
+    sess = get_session()
+    if sess is None:
+        return False
+    try:
+        ds = sess.query(DatasetRow).filter(DatasetRow.id == dataset_id).first()
+        if not ds:
+            return False
+        ds.label = new_label[:255]
+        sess.commit()
+        return True
+    except Exception:
+        sess.rollback()
+        return False
+    finally:
+        sess.close()
+
+
+def delete_dataset_in_db(dataset_id: str) -> bool:
+    if dataset_id == "default":
+        return False
+    sess = get_session()
+    if sess is None:
+        return False
+    try:
+        ds = sess.query(DatasetRow).filter(DatasetRow.id == dataset_id).first()
+        if not ds:
+            return False
+        sess.delete(ds)
+        sess.commit()
+        return True
+    except Exception:
+        sess.rollback()
+        return False
+    finally:
+        sess.close()
+
+
+def delete_prediction_log(log_id: int) -> bool:
+    sess = get_session()
+    if sess is None:
+        return False
+    try:
+        row = sess.query(PredictionLogRow).filter(PredictionLogRow.id == log_id).first()
+        if not row:
+            return False
+        sess.delete(row)
+        sess.commit()
+        return True
+    except Exception:
+        sess.rollback()
+        return False
+    finally:
+        sess.close()
+
+
+def upsert_record_review(dataset_id: str, invoice_no: str, stock_code: str, status: str, updated_by: str) -> dict:
+    sess = get_session()
+    if sess is None:
+        return {"dataset_id": dataset_id, "invoice_no": invoice_no, "stock_code": stock_code, "status": status}
+    try:
+        row = (
+            sess.query(RecordReviewRow)
+            .filter(
+                RecordReviewRow.dataset_id == dataset_id,
+                RecordReviewRow.invoice_no == invoice_no,
+                RecordReviewRow.stock_code == stock_code,
+            )
+            .first()
+        )
+        if row:
+            row.status = status
+            row.updated_by = updated_by
+            row.updated_at = datetime.utcnow()
+        else:
+            row = RecordReviewRow(
+                dataset_id=dataset_id,
+                invoice_no=invoice_no,
+                stock_code=stock_code,
+                status=status,
+                updated_by=updated_by,
+            )
+            sess.add(row)
+        sess.commit()
+        return {"dataset_id": dataset_id, "invoice_no": invoice_no, "stock_code": stock_code, "status": status, "updated_by": updated_by}
+    except Exception:
+        sess.rollback()
+        raise
+    finally:
+        sess.close()
+
+
+def get_record_reviews_map(dataset_id: str) -> dict:
+    sess = get_session()
+    if sess is None:
+        return {}
+    try:
+        rows = sess.query(RecordReviewRow).filter(RecordReviewRow.dataset_id == dataset_id).all()
+        return {(r.invoice_no, r.stock_code or ""): r.status for r in rows}
+    except Exception:
+        return {}
+    finally:
+        sess.close()
+
+
+def list_users() -> list[dict]:
+    sess = get_session()
+    if sess is None:
+        return []
+    try:
+        rows = sess.query(UserRow).order_by(UserRow.id.asc()).all()
+        return [
+            {
+                "id": u.id,
+                "username": u.username,
+                "email": u.email,
+                "role": u.role,
+                "created_at": u.created_at.strftime("%Y-%m-%d %H:%M") if u.created_at else "",
+            }
+            for u in rows
+        ]
+    finally:
+        sess.close()
+
+
+def update_user_role(user_id: int, new_role: str) -> Optional[dict]:
+    sess = get_session()
+    if sess is None:
+        return None
+    try:
+        u = sess.query(UserRow).filter(UserRow.id == user_id).first()
+        if not u:
+            return None
+        u.role = new_role
+        sess.commit()
+        return {"id": u.id, "username": u.username, "email": u.email, "role": u.role}
+    except Exception:
+        sess.rollback()
+        raise
     finally:
         sess.close()

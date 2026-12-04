@@ -103,3 +103,23 @@ CREATE TABLE IF NOT EXISTS prediction_logs (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_pl_type_date (model_type, created_at)
 );
+
+CREATE TABLE IF NOT EXISTS users (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(64) NOT NULL UNIQUE,
+    email VARCHAR(120) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(32) NOT NULL DEFAULT 'Viewer',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS record_reviews (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    dataset_id VARCHAR(64) NOT NULL,
+    invoice_no VARCHAR(64) NOT NULL,
+    stock_code VARCHAR(64) DEFAULT '',
+    status VARCHAR(32) NOT NULL DEFAULT 'Pending',
+    updated_by VARCHAR(64) DEFAULT '',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_rr_item (dataset_id, invoice_no, stock_code)
+);

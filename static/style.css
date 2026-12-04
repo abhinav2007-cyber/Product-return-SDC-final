@@ -1202,3 +1202,166 @@ td.num,
         padding: 16px;
     }
 }
+
+
+/* ---- Auth Modal, Role Badges & Dataset CRUD Controls ---- */
+.dataset-crud-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.icon-btn-danger:hover {
+    border-color: var(--warn);
+    color: var(--warn);
+}
+
+.auth-btn {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 0;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.auth-btn:hover { background: var(--accent-hover); }
+
+.user-badge-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.role-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: rgba(99, 102, 241, 0.15);
+    color: var(--secondary, #6366f1);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+}
+
+.auth-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+}
+
+.auth-modal[hidden] { display: none; }
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 24px;
+    box-shadow: var(--shadow-md);
+    animation: viewEnter 0.2s ease-out;
+    overflow: hidden;
+}
+
+.auth-form {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+}
+
+.auth-form[hidden] {
+    display: none;
+}
+
+.auth-form label {
+    display: grid;
+    gap: 5px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--muted);
+    min-width: 0;
+}
+
+.auth-form input,
+.auth-form select,
+.auth-form button {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.auth-form input,
+.auth-form select {
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 0.9rem;
+}
+
+.auth-form button[type="submit"] {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+    padding: 10px 14px;
+}
+
+.demo-roles {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+
+.demo-role-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.review-select {
+    padding: 3px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 0.78rem;
+}
+
+.mini-del-btn {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--warn);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.mini-del-btn:hover {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: var(--warn);
+}
+
+.role-banner {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-bottom: 1px solid var(--line);
+    padding: 7px 28px;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.nav-tab[hidden] {
+    display: none !important;
+}

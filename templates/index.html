@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css?v=20261202c">
+    <link rel="stylesheet" href="/static/style.css?v=20261204c">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -48,6 +48,10 @@
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
                 <span>Analyze Your Data</span>
             </a>
+            <a href="#admin" class="nav-tab" id="navAdminTab" hidden>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span>Admin Users</span>
+            </a>
         </nav>
 
         <div class="sidebar-footer">
@@ -66,14 +70,24 @@
                 </div>
             </div>
             <div class="top-controls">
-                <select id="datasetSelector" class="dataset-select" aria-label="Active dataset">
-                    <option value="default">UCI Online Retail (Default)</option>
-                </select>
+                <div class="dataset-crud-group">
+                    <select id="datasetSelector" class="dataset-select" aria-label="Active dataset">
+                        <option value="default">UCI Online Retail (Default)</option>
+                    </select>
+                    <button type="button" id="renameDatasetBtn" class="icon-btn" title="Rename uploaded dataset" hidden>✏️</button>
+                    <button type="button" id="deleteDatasetBtn" class="icon-btn icon-btn-danger" title="Delete uploaded dataset (Admin)" hidden>🗑️</button>
+                </div>
                 <button type="button" id="themeToggle" class="theme-btn" title="Toggle light or dark theme">Dark Mode</button>
                 <span class="status-pill" id="dbStatusPill"><i class="dot"></i> API Live</span>
+                <button type="button" id="authOpenBtn" class="auth-btn">Sign In</button>
+                <div id="userBadgeWrap" class="user-badge-wrap" hidden>
+                    <span id="userRoleBadge" class="role-badge">Viewer</span>
+                    <button type="button" id="logoutBtn" class="theme-btn" title="Sign out">Sign Out</button>
+                </div>
             </div>
         </header>
 
+        <div id="roleBanner" class="role-banner">Public Preview (Viewer) · Sign in to switch stakeholder roles or edit records.</div>
         <div id="error" class="error" role="alert" hidden></div>
 
         <main>
@@ -265,6 +279,7 @@
                             <th data-sort="Country">Country</th>
                             <th>Reason</th>
                             <th class="num">Cancel Risk</th>
+                            <th>Review</th>
                         </tr>
                     </thead>
                     <tbody id="records"></tbody>
@@ -394,10 +409,11 @@
                             <th class="num">Probability</th>
                             <th>Risk</th>
                             <th>Flagged</th>
+                            <th class="num">Action</th>
                         </tr>
                     </thead>
                     <tbody id="recentPredictionsBody">
-                        <tr class="empty-row"><td colspan="5">Submit a prediction above to see live logged results.</td></tr>
+                        <tr class="empty-row"><td colspan="6">Submit a prediction above to see live logged results.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -486,6 +502,34 @@
             </section>
         </div>
     </div>
+
+    <!-- View 7: Admin User & Role Management (#admin) -->
+    <div id="view-admin" class="view-panel" hidden>
+        <section class="panel">
+            <div class="table-head">
+                <div>
+                    <h2>Stakeholder User &amp; Role Management</h2>
+                    <p class="note" style="margin-bottom:0;">Manage MySQL user accounts and assign stakeholder permissions (Admin only).</p>
+                </div>
+            </div>
+            <div class="table-wrap" style="margin-top:14px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Username</th>
+                            <th>Email</th>
+                            <th>Stakeholder Role</th>
+                            <th>Created</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminUsersBody">
+                        <tr class="empty-row"><td colspan="5">Loading users...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
 </main>
 
 <!-- Customer Drill-Down Slide-Over Drawer -->
@@ -550,6 +594,53 @@
 </div><!-- .app-shell -->
 <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-<script src="/static/script.js?v=20261202c"></script>
+<!-- Auth Modal (Sign In / Register / Stakeholder Demo Roles) -->
+<div id="authBackdrop" class="drawer-backdrop" hidden></div>
+<div id="authModal" class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" hidden>
+    <div class="auth-card">
+        <div class="drawer-head">
+            <div>
+                <h2 id="authModalTitle">Stakeholder Sign In</h2>
+                <p class="note" style="margin:2px 0 0;">Authenticate with MySQL users &amp; role-based access control</p>
+            </div>
+            <button type="button" id="authCloseBtn" class="theme-btn" aria-label="Close sign in dialog">✕</button>
+        </div>
+        <div class="pred-switch" style="margin:12px 0;">
+            <button type="button" id="tabSignIn" class="pred-tab active">Sign In</button>
+            <button type="button" id="tabRegister" class="pred-tab">Register</button>
+        </div>
+        <form id="loginForm" class="auth-form">
+            <label>Username or Email<input name="username" type="text" required placeholder="e.g. admin_ops"></label>
+            <label>Password<input name="password" type="password" required placeholder="••••••••"></label>
+            <button type="submit" class="primary-btn">Sign In</button>
+        </form>
+        <form id="registerForm" class="auth-form" hidden>
+            <label>Username<input name="username" type="text" required minlength="3" placeholder="e.g. analyst1"></label>
+            <label>Email<input name="email" type="email" required placeholder="analyst@company.com"></label>
+            <label>Password<input name="password" type="password" required minlength="6" placeholder="Min 6 characters"></label>
+            <label>Stakeholder Role
+                <select name="role">
+                    <option value="Admin">Admin (Full CRUD + Delete)</option>
+                    <option value="Finance">Finance (Review Records + Logs)</option>
+                    <option value="Merchandising">Merchandising (Rename Datasets)</option>
+                    <option value="Viewer">Viewer (Read-Only)</option>
+                </select>
+            </label>
+            <button type="submit" class="primary-btn">Create Account</button>
+        </form>
+        <div class="demo-roles">
+            <span class="preset-label">1-Click Demo Stakeholder Login:</span>
+            <div class="demo-role-btns">
+                <button type="button" class="preset-btn demo-login-btn" data-user="admin_ops" data-pass="Admin@123">Admin</button>
+                <button type="button" class="preset-btn demo-login-btn" data-user="finance_lead" data-pass="Finance@123">Finance</button>
+                <button type="button" class="preset-btn demo-login-btn" data-user="merch_buyer" data-pass="Merch@123">Merchandising</button>
+                <button type="button" class="preset-btn demo-login-btn" data-user="reviewer" data-pass="Viewer@123">Viewer</button>
+            </div>
+        </div>
+        <p id="authError" class="note" style="color:var(--warn);margin-top:8px;" hidden></p>
+    </div>
+</div>
+
+<script src="/static/script.js?v=20261204c"></script>
 </body>
 </html>

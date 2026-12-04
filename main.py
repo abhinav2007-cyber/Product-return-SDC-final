@@ -4,10 +4,15 @@ Run:
     python -m uvicorn main:app --reload --port 8000
 """
 from contextlib import asynccontextmanager
+import base64
+import hashlib
+import hmac
 import io
 import json
 import logging
+import os
 from pathlib import Path
+import shutil
 from typing import Any, Dict, List, Literal, Optional, Set
 import uuid
 
@@ -323,6 +328,183 @@ async def recent_predictions(limit: int = Query(5, ge=1, le=20)):
 
 
 # ----------------------------------------------------------------
+# Authentication, Role-Based Access Control (RBAC) & Full CRUD
+# ----------------------------------------------------------------
+_SESSION_SECRET = os.getenv("SESSION_SECRET", "returnguard-sdc1-dev-secret-2026").encode("utf-8")
+_SESSION_COOKIE = "rg_session"
+_VALID_ROLES = {"Admin", "Finance", "Merchandising", "Viewer"}
+_VALID_REVIEW_STATUSES = {"Pending", "Verified", "Dismissed"}
+
+
+def _sign_session(user: dict) -> str:
+    payload = base64.urlsafe_b64encode(json.dumps(user, separators=(",", ":")).encode("utf-8")).decode("ascii")
+    sig = hmac.new(_SESSION_SECRET, payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{payload}.{sig}"
+
+
+def _verify_session(token: str) -> Optional[dict]:
+    try:
+        payload, sig = token.split(".", 1)
+        expected = hmac.new(_SESSION_SECRET, payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return None
+        return json.loads(base64.urlsafe_b64decode(payload.encode("ascii")).decode("utf-8"))
+    except Exception:
+        return None
+
+
+def get_current_user(request: Request) -> Optional[dict]:
+    token = request.cookies.get(_SESSION_COOKIE)
+    if not token:
+        return None
+    return _verify_session(token)
+
+
+def require_roles(request: Request, allowed_roles: Set[str]) -> dict:
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required. Please sign in.")
+    if user.get("role") not in allowed_roles:
+        raise HTTPException(status_code=403, detail=f"Role '{user.get('role')}' is not authorized for this action.")
+    return user
+
+
+class RegisterIn(BaseModel):
+    username: str = Field(..., min_length=3, max_length=64)
+    email: str = Field(..., min_length=5, max_length=120)
+    password: str = Field(..., min_length=6, max_length=128)
+    role: Literal["Admin", "Finance", "Merchandising", "Viewer"] = "Viewer"
+
+
+class LoginIn(BaseModel):
+    username: str = Field(..., min_length=1)
+    password: str = Field(..., min_length=1)
+
+
+class DatasetRenameIn(BaseModel):
+    label: str = Field(..., min_length=2, max_length=120)
+
+
+class RecordReviewIn(BaseModel):
+    dataset_id: str = "default"
+    invoice_no: str = Field(..., min_length=1, max_length=64)
+    stock_code: str = ""
+    status: Literal["Pending", "Verified", "Dismissed"]
+
+
+@app.post("/api/auth/register", summary="Register a new stakeholder user in MySQL")
+async def auth_register(payload: RegisterIn):
+    try:
+        user = db.create_user(payload.username.strip(), payload.email.strip(), payload.password, payload.role)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    resp = JSONResponse(content={"user": user})
+    resp.set_cookie(_SESSION_COOKIE, _sign_session(user), httponly=True, samesite="lax", max_age=86400 * 7)
+    return resp
+
+
+@app.post("/api/auth/login", summary="Sign in with username/email and password")
+async def auth_login(payload: LoginIn):
+    user = db.authenticate_user(payload.username.strip(), payload.password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    resp = JSONResponse(content={"user": user})
+    resp.set_cookie(_SESSION_COOKIE, _sign_session(user), httponly=True, samesite="lax", max_age=86400 * 7)
+    return resp
+
+
+@app.post("/api/auth/logout", summary="Sign out and clear session cookie")
+async def auth_logout():
+    resp = JSONResponse(content={"ok": True})
+    resp.delete_cookie(_SESSION_COOKIE)
+    return resp
+
+
+@app.get("/api/auth/me", summary="Return currently authenticated user")
+async def auth_me(request: Request):
+    return {"user": get_current_user(request)}
+
+
+@app.patch("/api/datasets/{dataset_id}", summary="Update (rename) an uploaded dataset label")
+async def rename_dataset(dataset_id: str, payload: DatasetRenameIn, request: Request):
+    require_roles(request, {"Admin", "Finance", "Merchandising"})
+    if dataset_id == "default":
+        raise HTTPException(status_code=400, detail="Default UCI dataset label cannot be modified.")
+    new_label = payload.label.strip()
+    rep = request.app.state.upload_reports.get(dataset_id)
+    if not rep:
+        bpath = UPLOADS_DIR / dataset_id / "bundle.joblib"
+        if bpath.exists():
+            rep = joblib.load(bpath)
+            request.app.state.upload_reports[dataset_id] = rep
+    if not rep:
+        raise HTTPException(status_code=404, detail="Dataset not found.")
+    rep["label"] = new_label
+    bpath = UPLOADS_DIR / dataset_id / "bundle.joblib"
+    if bpath.parent.exists():
+        joblib.dump(rep, bpath)
+    db.rename_dataset_in_db(dataset_id, new_label)
+    return {"id": dataset_id, "label": new_label}
+
+
+@app.delete("/api/datasets/{dataset_id}", summary="Delete an uploaded dataset (Admin only)")
+async def delete_dataset(dataset_id: str, request: Request):
+    require_roles(request, {"Admin"})
+    if dataset_id == "default":
+        raise HTTPException(status_code=400, detail="Cannot delete the default UCI dataset.")
+    removed_mem = request.app.state.upload_reports.pop(dataset_id, None) is not None
+    rep_dir = UPLOADS_DIR / dataset_id
+    removed_disk = False
+    if rep_dir.exists():
+        shutil.rmtree(rep_dir, ignore_errors=True)
+        removed_disk = True
+    removed_db = db.delete_dataset_in_db(dataset_id)
+    if not (removed_mem or removed_disk or removed_db):
+        raise HTTPException(status_code=404, detail="Dataset not found.")
+    return {"deleted": dataset_id}
+
+
+@app.patch("/api/records/review", summary="Update review status of a flagged record in MySQL")
+async def update_record_review(payload: RecordReviewIn, request: Request):
+    user = require_roles(request, {"Admin", "Finance"})
+    res = db.upsert_record_review(
+        payload.dataset_id,
+        payload.invoice_no.strip(),
+        payload.stock_code.strip(),
+        payload.status,
+        user["username"],
+    )
+    return res
+
+
+@app.delete("/api/predictions/{log_id}", summary="Delete a prediction audit log row (Admin/Finance)")
+async def delete_prediction(log_id: int, request: Request):
+    require_roles(request, {"Admin", "Finance"})
+    if not db.delete_prediction_log(log_id):
+        raise HTTPException(status_code=404, detail="Prediction log not found.")
+    return {"deleted": log_id}
+
+
+class UserRoleIn(BaseModel):
+    role: Literal["Admin", "Finance", "Merchandising", "Viewer"]
+
+
+@app.get("/api/admin/users", summary="List all registered users (Admin only)")
+async def admin_list_users(request: Request):
+    require_roles(request, {"Admin"})
+    return {"users": db.list_users()}
+
+
+@app.patch("/api/admin/users/{user_id}/role", summary="Update a user's stakeholder role (Admin only)")
+async def admin_update_user_role(user_id: int, payload: UserRoleIn, request: Request):
+    require_roles(request, {"Admin"})
+    updated = db.update_user_role(user_id, payload.role)
+    if not updated:
+        raise HTTPException(status_code=404, detail="User not found.")
+    return {"user": updated}
+
+
+# ----------------------------------------------------------------
 # Prediction Endpoints
 # ----------------------------------------------------------------
 @app.post("/predict", response_model=PredictionOut, summary="Predict invoice cancellation risk")
@@ -478,7 +660,7 @@ async def list_datasets(request: Request):
             seen.add(rid)
             datasets.append({
                 "id": rid,
-                "label": f"{rep['filename']} ({rid})",
+                "label": rep.get("label") or f"{rep['filename']} ({rid})",
                 "invoices": int(len(rep["dataset"]["invoices"])),
                 "period": rep["dataset"]["period"],
             })
@@ -658,6 +840,11 @@ async def get_records(
     start = (current_page - 1) * clamped_per_page
     end = start + clamped_per_page
     rows = df.iloc[start:end].drop(columns="_search").fillna("").to_dict("records")
+    reviews_map = db.get_record_reviews_map(dataset_id)
+    for row in rows:
+        inv = str(row.get("InvoiceNo", ""))
+        sc = str(row.get("StockCode", ""))
+        row["review_status"] = reviews_map.get((inv, sc)) or reviews_map.get((inv, ""), "Pending")
 
     return {
         "total": total,
@@ -886,6 +1073,9 @@ def _normalize_uploaded_df(raw_df: pd.DataFrame) -> pd.DataFrame:
 
 @app.post("/api/analyze-upload", summary="Upload a CSV/Excel sales file for ML cancellation & return analysis")
 async def analyze_uploaded_file(request: Request, file: UploadFile = File(...)):
+    user = get_current_user(request)
+    if user and user.get("role") not in {"Admin", "Merchandising"}:
+        raise HTTPException(status_code=403, detail=f"Role '{user.get('role')}' is not authorized to upload datasets.")
     filename = file.filename or "uploaded_data.csv"
     ext = Path(filename).suffix.lower()
     raw_bytes = await file.read()

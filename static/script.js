@@ -6,6 +6,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 let activeDatasetId = "default";
+let currentUser = null;
 function withDataset(url) {
     const sep = url.includes("?") ? "&" : "?";
     return `${url}${sep}dataset_id=${encodeURIComponent(activeDatasetId)}`;
@@ -67,7 +68,7 @@ const monthLabel = (ym) => {
 };
 
 /* ---------- View Router (#overview, #merchandising, #customers, #finance, #method, #upload) ---------- */
-const VIEWS = ["overview", "merchandising", "customers", "finance", "method", "upload"];
+const VIEWS = ["overview", "merchandising", "customers", "finance", "method", "upload", "admin"];
 const VIEW_TITLES = {
     overview: "Overview & Operations",
     merchandising: "Products & Merchandising",
@@ -75,7 +76,41 @@ const VIEW_TITLES = {
     finance: "Finance, Anomalies & Risk Log",
     method: "Methodology & Live ML Predictor",
     upload: "Analyze Your Custom Dataset",
+    admin: "Stakeholder User & Role Management",
 };
+
+const ROLE_CONFIG = {
+    Guest: {
+        views: ["overview", "merchandising", "customers", "finance", "method", "upload"],
+        canRename: false, canDeleteDs: false, canReview: false, canDeleteLogs: false, canUpload: true, canAdmin: false,
+        banner: "Public Preview (Viewer) · Sign in to switch stakeholder roles or edit records.",
+    },
+    Admin: {
+        views: ["overview", "merchandising", "customers", "finance", "method", "upload", "admin"],
+        canRename: true, canDeleteDs: true, canReview: true, canDeleteLogs: true, canUpload: true, canAdmin: true,
+        banner: "Admin Mode · Full access: all views, dataset CRUD, record reviews, ML simulator & user management.",
+    },
+    Finance: {
+        views: ["overview", "customers", "finance", "method"],
+        canRename: false, canDeleteDs: false, canReview: true, canDeleteLogs: true, canUpload: false, canAdmin: false,
+        banner: "Finance & Risk Mode · Access to Overview, Customers, Finance Review CRUD & ML Risk Simulator.",
+    },
+    Merchandising: {
+        views: ["overview", "merchandising", "customers", "upload"],
+        canRename: true, canDeleteDs: false, canReview: false, canDeleteLogs: false, canUpload: true, canAdmin: false,
+        banner: "Merchandising Mode · Access to Overview, Products Catalogue, Customers & Dataset Upload/Rename.",
+    },
+    Viewer: {
+        views: ["overview", "merchandising", "customers", "finance"],
+        canRename: false, canDeleteDs: false, canReview: false, canDeleteLogs: false, canUpload: false, canAdmin: false,
+        banner: "Viewer Mode (Read-Only) · Inspect analytics and export reports; mutations & Admin tools hidden.",
+    },
+};
+
+function getRolePerms() {
+    const role = currentUser?.role || "Guest";
+    return ROLE_CONFIG[role] || ROLE_CONFIG.Viewer;
+}
 function updateView() {
     const hash = (window.location.hash || "#overview").replace("#", "").toLowerCase();
     const active = VIEWS.includes(hash) ? hash : "overview";
@@ -606,6 +641,36 @@ async function loadRecords() {
             } else {
                 tdRisk.textContent = "–";
             }
+            // Review status dropdown (MySQL CRUD Update)
+            const tdReview = tr.insertCell();
+            const selRev = document.createElement("select");
+            selRev.className = "review-select";
+            selRev.setAttribute("aria-label", `Review status for ${r.InvoiceNo}`);
+            ["Pending", "Verified", "Dismissed"].forEach((st) => selRev.append(new Option(st, st)));
+            selRev.value = r.review_status || "Pending";
+            if (!getRolePerms().canReview) {
+                selRev.disabled = true;
+                selRev.title = "Sign in as Finance or Admin to update review status";
+            }
+            selRev.addEventListener("change", async () => {
+                try {
+                    await getJSON("/api/records/review", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            dataset_id: activeDatasetId,
+                            invoice_no: String(r.InvoiceNo),
+                            stock_code: String(r.StockCode || ""),
+                            status: selRev.value,
+                        }),
+                    });
+                    showToast(`Updated ${r.InvoiceNo} → ${selRev.value}`, "ok");
+                } catch (err) {
+                    showToast(err.message, "warn");
+                    if (err.message.toLowerCase().includes("authentication")) $("authOpenBtn")?.click();
+                }
+            });
+            tdReview.appendChild(selRev);
         });
         $("pageInfo").textContent = `${nf.format(data.total)} records · page ${data.page} of ${data.pages}`;
         $("prev").disabled = data.page <= 1;
@@ -743,6 +808,7 @@ function setupDatasetSwitcher() {
 
     sel.addEventListener("change", async () => {
         activeDatasetId = sel.value;
+        updateDatasetCrudButtons();
         document.body.classList.add("is-loading");
         try {
             const [summary, chartData, segs, anoms, insights] = await Promise.all([
@@ -911,6 +977,27 @@ async function loadRecentPredictions() {
             const tdRisk = tr.insertCell();
             tdRisk.innerHTML = `<span class="risk-badge risk-badge-${r.risk_level}">${r.risk_level}</span>`;
             tr.insertCell().textContent = r.flagged ? "Yes" : "No";
+            const tdAct = tr.insertCell();
+            tdAct.className = "num";
+            if (getRolePerms().canDeleteLogs) {
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.className = "mini-del-btn";
+                delBtn.textContent = "Delete";
+                delBtn.addEventListener("click", async () => {
+                    try {
+                        await getJSON(`/api/predictions/${r.id}`, { method: "DELETE" });
+                        showToast("Prediction log deleted", "ok");
+                        loadRecentPredictions();
+                    } catch (err) {
+                        showToast(err.message, "warn");
+                        if (err.message.toLowerCase().includes("authentication")) $("authOpenBtn")?.click();
+                    }
+                });
+                tdAct.appendChild(delBtn);
+            } else {
+                tdAct.textContent = "–";
+            }
         });
     } catch {
         // non-fatal
@@ -938,6 +1025,213 @@ function setupPresets() {
     });
 }
 
+function updateDatasetCrudButtons() {
+    const isCustom = activeDatasetId && activeDatasetId !== "default";
+    const perms = getRolePerms();
+    if ($("renameDatasetBtn")) $("renameDatasetBtn").hidden = !(isCustom && perms.canRename);
+    if ($("deleteDatasetBtn")) $("deleteDatasetBtn").hidden = !(isCustom && perms.canDeleteDs);
+}
+
+async function loadAdminUsers() {
+    const tbody = $("adminUsersBody");
+    if (!tbody || !getRolePerms().canAdmin) return;
+    try {
+        const data = await getJSON("/api/admin/users");
+        const users = data.users || [];
+        tbody.replaceChildren();
+        users.forEach((u) => {
+            const tr = tbody.insertRow();
+            tr.insertCell().textContent = u.id;
+            tr.insertCell().textContent = u.username;
+            tr.insertCell().textContent = u.email;
+            const tdRole = tr.insertCell();
+            const sel = document.createElement("select");
+            sel.className = "review-select";
+            ["Admin", "Finance", "Merchandising", "Viewer"].forEach((r) => sel.append(new Option(r, r)));
+            sel.value = u.role;
+            sel.addEventListener("change", async () => {
+                try {
+                    await getJSON(`/api/admin/users/${u.id}/role`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ role: sel.value }),
+                    });
+                    showToast(`Updated ${u.username} → ${sel.value}`, "ok");
+                } catch (err) {
+                    showToast(err.message, "warn");
+                }
+            });
+            tdRole.appendChild(sel);
+            tr.insertCell().textContent = u.created_at || "–";
+        });
+    } catch {
+        // non-admin or error
+    }
+}
+
+function applyRolePermissions() {
+    const perms = getRolePerms();
+    if ($("roleBanner")) $("roleBanner").textContent = perms.banner;
+
+    // Show/hide sidebar nav tabs based on allowed views
+    VIEWS.forEach((v) => {
+        const tab = document.querySelector(`.nav-tab[href="#${v}"]`);
+        if (tab) tab.hidden = !perms.views.includes(v);
+    });
+
+    // Redirect if current hash is not permitted for this stakeholder role
+    const currentHash = (window.location.hash || "#overview").replace("#", "").toLowerCase();
+    if (!perms.views.includes(currentHash)) {
+        window.location.hash = "#overview";
+        updateView();
+    }
+
+    updateDatasetCrudButtons();
+    // Re-render role-dependent controls in tables
+    if ($("records")?.children.length) loadRecords();
+    if ($("recentPredictionsBody")?.children.length) loadRecentPredictions();
+    if (perms.canAdmin) loadAdminUsers();
+}
+
+function renderAuthUser(user) {
+    currentUser = user;
+    const openBtn = $("authOpenBtn");
+    const badgeWrap = $("userBadgeWrap");
+    const badge = $("userRoleBadge");
+    if (user) {
+        if (openBtn) openBtn.hidden = true;
+        if (badgeWrap) badgeWrap.hidden = false;
+        if (badge) badge.textContent = `${user.username} (${user.role})`;
+    } else {
+        if (openBtn) openBtn.hidden = false;
+        if (badgeWrap) badgeWrap.hidden = true;
+    }
+    applyRolePermissions();
+}
+
+async function setupAuthAndCrud() {
+    try {
+        const me = await getJSON("/api/auth/me");
+        renderAuthUser(me.user || null);
+    } catch {
+        renderAuthUser(null);
+    }
+
+    const modal = $("authModal");
+    const backdrop = $("authBackdrop");
+    const errBox = $("authError");
+    const openModal = () => { if (modal) modal.hidden = false; if (backdrop) backdrop.hidden = false; if (errBox) errBox.hidden = true; };
+    const closeModal = () => { if (modal) modal.hidden = true; if (backdrop) backdrop.hidden = true; };
+
+    $("authOpenBtn")?.addEventListener("click", openModal);
+    $("authCloseBtn")?.addEventListener("click", closeModal);
+    backdrop?.addEventListener("click", closeModal);
+
+    $("tabSignIn")?.addEventListener("click", () => {
+        $("tabSignIn").classList.add("active"); $("tabRegister").classList.remove("active");
+        $("loginForm").hidden = false; $("registerForm").hidden = true;
+    });
+    $("tabRegister")?.addEventListener("click", () => {
+        $("tabRegister").classList.add("active"); $("tabSignIn").classList.remove("active");
+        $("registerForm").hidden = false; $("loginForm").hidden = true;
+    });
+
+    $("loginForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (errBox) errBox.hidden = true;
+        try {
+            const payload = Object.fromEntries(new FormData(e.target));
+            const res = await getJSON("/api/auth/login", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+            });
+            renderAuthUser(res.user);
+            closeModal();
+            showToast(`Signed in as ${res.user.username} (${res.user.role})`, "ok");
+        } catch (err) {
+            if (errBox) { errBox.textContent = err.message; errBox.hidden = false; }
+        }
+    });
+
+    $("registerForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (errBox) errBox.hidden = true;
+        try {
+            const payload = Object.fromEntries(new FormData(e.target));
+            const res = await getJSON("/api/auth/register", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+            });
+            renderAuthUser(res.user);
+            closeModal();
+            showToast(`Account created: ${res.user.username} (${res.user.role})`, "ok");
+        } catch (err) {
+            if (errBox) { errBox.textContent = err.message; errBox.hidden = false; }
+        }
+    });
+
+    document.querySelectorAll(".demo-login-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            try {
+                const res = await getJSON("/api/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username: btn.dataset.user, password: btn.dataset.pass }),
+                });
+                renderAuthUser(res.user);
+                closeModal();
+                showToast(`Demo login: ${res.user.username} (${res.user.role})`, "ok");
+            } catch (err) {
+                if (errBox) { errBox.textContent = err.message; errBox.hidden = false; }
+            }
+        });
+    });
+
+    $("logoutBtn")?.addEventListener("click", async () => {
+        await getJSON("/api/auth/logout", { method: "POST" }).catch(() => {});
+        renderAuthUser(null);
+        showToast("Signed out", "info");
+    });
+
+    $("renameDatasetBtn")?.addEventListener("click", async () => {
+        if (!activeDatasetId || activeDatasetId === "default") return;
+        const sel = $("datasetSelector");
+        const curLabel = sel?.options[sel.selectedIndex]?.text || activeDatasetId;
+        const nextLabel = window.prompt("Enter new dataset label:", curLabel);
+        if (!nextLabel || nextLabel.trim() === curLabel) return;
+        try {
+            const res = await getJSON(`/api/datasets/${encodeURIComponent(activeDatasetId)}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ label: nextLabel.trim() }),
+            });
+            if (sel && sel.options[sel.selectedIndex]) sel.options[sel.selectedIndex].text = res.label;
+            showToast(`Renamed dataset to "${res.label}"`, "ok");
+        } catch (err) {
+            showToast(err.message, "warn");
+            if (err.message.toLowerCase().includes("authentication")) openModal();
+        }
+    });
+
+    $("deleteDatasetBtn")?.addEventListener("click", async () => {
+        if (!activeDatasetId || activeDatasetId === "default") return;
+        if (!window.confirm("Delete this uploaded dataset from MySQL and disk?")) return;
+        try {
+            await getJSON(`/api/datasets/${encodeURIComponent(activeDatasetId)}`, { method: "DELETE" });
+            const sel = $("datasetSelector");
+            const opt = sel?.querySelector(`option[value="${activeDatasetId}"]`);
+            if (opt) opt.remove();
+            activeDatasetId = "default";
+            if (sel) {
+                sel.value = "default";
+                sel.dispatchEvent(new Event("change"));
+            }
+            showToast("Uploaded dataset deleted", "ok");
+        } catch (err) {
+            showToast(err.message, "warn");
+            if (err.message.toLowerCase().includes("authentication")) openModal();
+        }
+    });
+}
+
 /* ---------- Start ---------- */
 async function init() {
     $("noUK").addEventListener("change", drawCountries);
@@ -945,6 +1239,8 @@ async function init() {
     setupCustomerDrawer();
     setupThemeToggle();
     setupDatasetSwitcher();
+    setupAuthAndCrud();
+    updateDatasetCrudButtons();
     setupPresets();
     loadDbStatus();
     loadRecentPredictions();

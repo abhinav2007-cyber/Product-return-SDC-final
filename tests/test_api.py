@@ -326,3 +326,97 @@ def test_db_status_and_sqlalchemy_layer(tmp_path):
             db.engine.dispose()
         db.engine = prev_engine
         db.SessionLocal = prev_sess
+
+
+def test_auth_rbac_and_full_crud(tmp_path):
+    import db
+    prev_engine = db.engine
+    prev_sess = db.SessionLocal
+    try:
+        test_db_url = f"sqlite:///{tmp_path / 'test_auth_crud.db'}"
+        db.init_engine(test_db_url)
+
+        # 1. Unauthenticated mutation is rejected (401)
+        unauth = client.patch("/api/records/review", json={"dataset_id": "default", "invoice_no": "536365", "status": "Verified"})
+        assert unauth.status_code == 401
+
+        # 2. Register a Viewer user -> forbidden (403) from Finance/Admin mutations
+        reg = client.post("/api/auth/register", json={
+            "username": "test_viewer",
+            "email": "viewer_test@example.com",
+            "password": "Password123",
+            "role": "Viewer",
+        })
+        assert reg.status_code == 200
+        assert reg.json()["user"]["role"] == "Viewer"
+
+        forb = client.patch("/api/records/review", json={"dataset_id": "default", "invoice_no": "536365", "status": "Verified"})
+        assert forb.status_code == 403
+
+        # 3. Sign in as seeded Admin -> full CRUD succeeds
+        login = client.post("/api/auth/login", json={"username": "admin_ops", "password": "Admin@123"})
+        assert login.status_code == 200
+        assert login.json()["user"]["role"] == "Admin"
+
+        # Update record review status (U in CRUD)
+        rev = client.patch("/api/records/review", json={"dataset_id": "default", "invoice_no": "536365", "stock_code": "85123A", "status": "Verified"})
+        assert rev.status_code == 200
+        assert rev.json()["status"] == "Verified"
+
+        # Upload, Rename (Update), and Delete dataset (C -> R -> U -> D)
+        csv_content = (
+            "InvoiceNo,StockCode,Description,Quantity,InvoiceDate,UnitPrice,CustomerID,Country\n"
+            "600001,85123A,TEST ITEM,4,2024-02-01 10:00:00,3.50,17850,United Kingdom\n"
+            "C600002,85123A,TEST ITEM,-2,2024-02-02 11:00:00,3.50,17850,United Kingdom\n"
+        )
+        up = client.post("/api/analyze-upload", files={"file": ("crud_test.csv", csv_content.encode("utf-8"), "text/csv")})
+        assert up.status_code == 200
+        rid = up.json()["report_id"]
+
+        ren = client.patch(f"/api/datasets/{rid}", json={"label": "Renamed Test Dataset"})
+        assert ren.status_code == 200
+        assert ren.json()["label"] == "Renamed Test Dataset"
+
+        dele = client.delete(f"/api/datasets/{rid}")
+        assert dele.status_code == 200
+        assert dele.json()["deleted"] == rid
+
+        # Logout
+        out = client.post("/api/auth/logout")
+        assert out.status_code == 200
+    finally:
+        client.cookies.clear()
+        if db.engine is not None:
+            db.engine.dispose()
+        db.engine = prev_engine
+        db.SessionLocal = prev_sess
+
+
+def test_admin_user_management_and_role_guards(tmp_path):
+    import db
+    prev_engine = db.engine
+    prev_sess = db.SessionLocal
+    try:
+        db.init_engine(f"sqlite:///{tmp_path / 'test_admin_roles.db'}")
+
+        # Viewer cannot access /api/admin/users or upload
+        client.post("/api/auth/login", json={"username": "reviewer", "password": "Viewer@123"})
+        assert client.get("/api/admin/users").status_code == 403
+        csv_bytes = b"InvoiceNo,StockCode,Description,Quantity,InvoiceDate,UnitPrice,CustomerID,Country\n700001,85123A,ITEM,1,2024-01-01 10:00:00,2.0,17850,United Kingdom\n"
+        assert client.post("/api/analyze-upload", files={"file": ("v.csv", csv_bytes, "text/csv")}).status_code == 403
+
+        # Admin can list users and update a user's role
+        client.post("/api/auth/login", json={"username": "admin_ops", "password": "Admin@123"})
+        res_users = client.get("/api/admin/users")
+        assert res_users.status_code == 200
+        users = res_users.json()["users"]
+        target = next(u for u in users if u["username"] == "reviewer")
+        res_upd = client.patch(f"/api/admin/users/{target['id']}/role", json={"role": "Finance"})
+        assert res_upd.status_code == 200
+        assert res_upd.json()["user"]["role"] == "Finance"
+    finally:
+        client.cookies.clear()
+        if db.engine is not None:
+            db.engine.dispose()
+        db.engine = prev_engine
+        db.SessionLocal = prev_sess
