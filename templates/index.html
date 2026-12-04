@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css?v=20261205d">
+    <link rel="stylesheet" href="/static/style.css?v=20261205e">
     <script src="/static/vendor/chart.umd.min.js"></script>
 </head>
 <body>
@@ -660,6 +660,12 @@
                 <a class="button" href="/api/sample-template.csv">Download Sample CSV</a>
             </div>
 
+            <div class="upload-steps" aria-label="Analysis workflow">
+                <div class="upload-step"><span>1</span> Select CSV / Excel file</div>
+                <div class="upload-step"><span>2</span> Run Risk Analysis</div>
+                <div class="upload-step"><span>3</span> Inspect &amp; Download Reports</div>
+            </div>
+
             <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="Drop CSV or Excel file here or click to browse">
                 <input type="file" id="uploadFileInput" accept=".csv,.xlsx,.xls" hidden>
                 <div class="dropzone-icon" aria-hidden="true">
@@ -667,14 +673,30 @@
                 </div>
                 <p id="dropZoneText"><strong>Drag &amp; drop your CSV or Excel file here</strong>, or <span class="cust-link">browse from your computer</span></p>
                 <div class="dropzone-meta">
-                    <span class="pill">CSV · XLSX · XLS</span>
+                    <span class="pill">CSV · XLSX · XLS (Max 25 MB)</span>
                     <span class="pill">Columns: InvoiceNo · Quantity · UnitPrice · InvoiceDate</span>
                 </div>
-                <small id="uploadFileName" style="color:var(--muted);"></small>
+            </div>
+
+            <div id="selectedFileCard" class="selected-file-card" hidden>
+                <div class="selected-file-info">
+                    <div class="selected-file-icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    </div>
+                    <div class="selected-file-text">
+                        <strong id="uploadFileName">No file selected</strong>
+                        <div class="selected-file-meta">
+                            <span id="uploadFileSize" class="pill">0 KB</span>
+                            <span class="risk-badge risk-badge-Low">Ready to Analyze</span>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="clearFileBtn" class="theme-btn" title="Remove selected file">✕ Clear</button>
             </div>
 
             <div class="upload-actions">
                 <button type="button" id="analyzeBtn" class="primary-btn" disabled>Run Risk Analysis</button>
+                <button type="button" id="browseFileBtn" class="button">Browse Computer</button>
                 <button type="button" id="sampleCsvBtn" class="button">Try Sample CSV</button>
                 <span id="uploadStatus" class="note" style="margin:0;"></span>
             </div>
@@ -819,6 +841,6 @@
 </div><!-- .app-shell -->
 <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-<script src="/static/script.js?v=20261205b"></script>
+<script src="/static/script.js?v=20261205e"></script>
 </body>
 </html>

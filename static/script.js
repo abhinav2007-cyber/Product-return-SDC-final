@@ -1539,6 +1539,10 @@ function setupUploadAnalyzer() {
     const dropZone = $("dropZone");
     const fileInput = $("uploadFileInput");
     const analyzeBtn = $("analyzeBtn");
+    const browseBtn = $("browseFileBtn");
+    const clearBtn = $("clearFileBtn");
+    const fileCard = $("selectedFileCard");
+    const fileSizeEl = $("uploadFileSize");
     const statusEl = $("uploadStatus");
     const fileNameEl = $("uploadFileName");
     if (!dropZone || !fileInput || !analyzeBtn) return;
@@ -1548,12 +1552,30 @@ function setupUploadAnalyzer() {
     function pickFile(file) {
         if (!file) return;
         selectedFile = file;
-        fileNameEl.textContent = `Selected: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+        if (fileNameEl) fileNameEl.textContent = file.name;
+        if (fileSizeEl) {
+            fileSizeEl.textContent = file.size >= 1024 * 1024
+                ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+                : `${(file.size / 1024).toFixed(1)} KB`;
+        }
+        if (fileCard) fileCard.hidden = false;
+        dropZone.classList.add("has-file");
         analyzeBtn.disabled = false;
-        statusEl.textContent = "";
+        if (statusEl) statusEl.textContent = "";
+    }
+
+    function clearFile() {
+        selectedFile = null;
+        fileInput.value = "";
+        if (fileCard) fileCard.hidden = true;
+        dropZone.classList.remove("has-file");
+        analyzeBtn.disabled = true;
+        if (statusEl) statusEl.textContent = "";
     }
 
     dropZone.addEventListener("click", () => fileInput.click());
+    browseBtn?.addEventListener("click", () => fileInput.click());
+    clearBtn?.addEventListener("click", clearFile);
     dropZone.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
     });
