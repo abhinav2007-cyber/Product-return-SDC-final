@@ -1488,7 +1488,6 @@ async function init() {
     setupDatasetCrud();
     updateDatasetCrudButtons();
     setupPresets();
-    loadDbStatus();
     loadRecentPredictions();
     document.body.classList.add("is-loading");
     try {
