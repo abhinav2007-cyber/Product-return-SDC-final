@@ -521,11 +521,34 @@ async def admin_update_user_role(user_id: int, payload: UserRoleIn, request: Req
     return {"user": updated}
 
 
+from collections import defaultdict
+import time
+
+_RATE_LIMIT_PER_MIN = int(os.getenv("RATE_LIMIT_PER_MIN", "120"))
+_RATE_BUCKETS: Dict[str, List[float]] = defaultdict(list)
+
+
+def _check_rate_limit(request: Request):
+    if _RATE_LIMIT_PER_MIN <= 0:
+        return
+    ip = request.client.host if request.client else "local"
+    now = time.monotonic()
+    bucket = [t for t in _RATE_BUCKETS[ip] if now - t < 60.0]
+    if len(bucket) >= _RATE_LIMIT_PER_MIN:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Rate limit exceeded. Please wait a minute and try again.",
+        )
+    bucket.append(now)
+    _RATE_BUCKETS[ip] = bucket
+
+
 # ----------------------------------------------------------------
 # Prediction Endpoints
 # ----------------------------------------------------------------
 @app.post("/predict", response_model=PredictionOut, summary="Predict invoice cancellation risk")
 async def predict(payload: InvoiceFeatures, request: Request):
+    _check_rate_limit(request)
     pipeline = request.app.state.cancel_pipeline
     threshold = request.app.state.cancel_threshold
 
@@ -564,6 +587,7 @@ async def api_predict_alias(payload: InvoiceFeatures, request: Request):
     ),
 )
 async def predict_return_risk(payload: LineReturnRiskIn, request: Request):
+    _check_rate_limit(request)
     bundle = request.app.state.line_bundle
     if bundle is None:
         raise HTTPException(status_code=500, detail="Line return model not available.")
@@ -1090,6 +1114,7 @@ def _normalize_uploaded_df(raw_df: pd.DataFrame) -> pd.DataFrame:
 
 @app.post("/api/analyze-upload", summary="Upload a CSV/Excel sales file for ML cancellation & return analysis")
 async def analyze_uploaded_file(request: Request, file: UploadFile = File(...)):
+    _check_rate_limit(request)
     user = get_current_user(request)
     if user and user.get("role") not in {"Admin", "Merchandising"}:
         raise HTTPException(status_code=403, detail=f"Role '{user.get('role')}' is not authorized to upload datasets.")

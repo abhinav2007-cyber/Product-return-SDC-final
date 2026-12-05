@@ -7,7 +7,11 @@ import hmac
 import logging
 import os
 import secrets
-from datetime import datetime
+from datetime import datetime, timezone
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 from typing import Optional
 
 from dotenv import load_dotenv
@@ -52,7 +56,7 @@ class DatasetRow(Base):
     flagged_records = Column(Integer, default=0)
     return_value = Column(Numeric(14, 2), default=0)
     summary_json = Column(JSON, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utcnow)
 
 
 class InvoiceRow(Base):
@@ -149,7 +153,7 @@ class PredictionLogRow(Base):
     probability = Column(Float, nullable=False)
     risk_level = Column(String(16), nullable=False)
     flagged = Column(Integer, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utcnow)
 
     __table_args__ = (
         Index("idx_pl_type_date", "model_type", "created_at"),
@@ -164,7 +168,7 @@ class UserRow(Base):
     email = Column(String(120), nullable=False, unique=True)
     password_hash = Column(String(255), nullable=False)
     role = Column(String(32), nullable=False, default="Viewer")
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utcnow)
 
 
 class RecordReviewRow(Base):
@@ -176,7 +180,7 @@ class RecordReviewRow(Base):
     stock_code = Column(String(64), default="")
     status = Column(String(32), nullable=False, default="Pending")
     updated_by = Column(String(64), default="")
-    updated_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=_utcnow)
 
 
 engine: Optional[Engine] = None
@@ -539,7 +543,7 @@ def upsert_record_review(dataset_id: str, invoice_no: str, stock_code: str, stat
         if row:
             row.status = status
             row.updated_by = updated_by
-            row.updated_at = datetime.utcnow()
+            row.updated_at = _utcnow()
         else:
             row = RecordReviewRow(
                 dataset_id=dataset_id,

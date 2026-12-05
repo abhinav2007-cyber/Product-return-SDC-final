@@ -246,6 +246,29 @@ main {
     to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes shimmerLoading {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+
+.is-loading .kpi-card strong,
+.is-loading .plot {
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+}
+
+.is-loading .kpi-card strong::after,
+.is-loading .plot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(45, 212, 191, 0.12) 50%, transparent 100%);
+    background-size: 200% 100%;
+    animation: shimmerLoading 1.3s ease-in-out infinite;
+    pointer-events: none;
+}
+
 .insights-strip {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

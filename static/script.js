@@ -1490,6 +1490,7 @@ async function init() {
     setupPresets();
     loadDbStatus();
     loadRecentPredictions();
+    document.body.classList.add("is-loading");
     try {
         const [summary, chartData, model, segs, anoms, modelComp, insights] = await Promise.all([
             getJSON("/api/summary"), getJSON("/api/charts"), getJSON("/api/model"),
@@ -1513,6 +1514,8 @@ async function init() {
         updateView();
     } catch (err) {
         showError(`Could not load the dashboard: ${err.message}`);
+    } finally {
+        document.body.classList.remove("is-loading");
     }
 }
 
